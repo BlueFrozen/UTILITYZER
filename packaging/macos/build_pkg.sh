@@ -6,11 +6,16 @@
 # The bundle is signed ad hoc (Apple silicon needs a signature); with a Developer ID, sign with it
 # instead, sign the package with productsign and notarize it.
 set -eu
-vst3="$1"; version="$2"; out="$3"; docs="$4"
+version="$2"
+mkdir -p "$3"
+# absolute paths: the script changes directory below
+vst3="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
+out="$(cd "$3" && pwd)"
+docs="$(cd "$4" && pwd)"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-mkdir -p "$out" "$work/root/Library/Audio/Plug-Ins/VST3" "$work/resources"
+mkdir -p "$work/root/Library/Audio/Plug-Ins/VST3" "$work/resources"
 cp -R "$vst3" "$work/root/Library/Audio/Plug-Ins/VST3/"
 codesign --force --deep --sign - "$work/root/Library/Audio/Plug-Ins/VST3/UTILITYZER.vst3"
 codesign --verify --deep --strict "$work/root/Library/Audio/Plug-Ins/VST3/UTILITYZER.vst3"

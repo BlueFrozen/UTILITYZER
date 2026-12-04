@@ -864,10 +864,10 @@ public:
             // OS pointer is moved along so live position queries agree
             auto mouseEvent = [&editor] (juce::Point<int> screen, juce::ModifierKeys mods)
             {
-               #if JUCE_WINDOWS
-                // moving the real pointer makes Windows send a move without the button, which ends a
-                // drag made of injected events (a real drag holds the button): move it only when no
-                // button is held
+               #if JUCE_WINDOWS || JUCE_MAC
+                // moving the real pointer makes Windows and macOS send a move without the button,
+                // which ends a drag made of injected events (a real drag holds the button): move it
+                // only when no button is held
                 if (! mods.isAnyMouseButtonDown())
                #endif
                 juce::Desktop::setMousePosition (screen);
