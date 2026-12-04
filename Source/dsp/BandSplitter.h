@@ -77,6 +77,7 @@ public:
             for (auto& row : allpasses) for (auto& a : row) a.reset();
             for (auto& m : meters) m = {};
             currentNumBands = numBands;
+            numBandsForGui.store (numBands, std::memory_order_relaxed);
         }
 
         const auto ordered = orderedCrossovers (requestedHz, sampleRate);
@@ -152,7 +153,8 @@ public:
         }
     }
 
-    int getNumBands() const noexcept                 { return std::max (1, currentNumBands); }
+    /** Any thread (the editor reads it while the audio thread may change the layout). */
+    int getNumBands() const noexcept                 { return std::max (1, numBandsForGui.load (std::memory_order_relaxed)); }
     const float* getBandL (int b) const noexcept     { return bandL[(size_t) b].data(); }
     const float* getBandR (int b) const noexcept     { return bandR[(size_t) b].data(); }
     float getLevelDb (int b) const noexcept          { return levelDb[(size_t) b].load (std::memory_order_relaxed); }
@@ -173,5 +175,6 @@ private:
 
     std::array<std::atomic<float>, maxBands> levelDb {}, correlation {};
     std::array<std::atomic<float>, maxCrossovers> effective {};
+    std::atomic<int> numBandsForGui { 1 };
 };
 } // namespace ml

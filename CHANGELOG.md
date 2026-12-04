@@ -16,6 +16,10 @@ to 1.5.2 below), now under its final name, for Windows, macOS and Linux.
     default; a host sending NaN automation gets the same treatment.
   - A host sending more samples per block than it announced overflowed a buffer inside JUCE's
     VST3 wrapper (a crash). The buffer now grows (`patches/`).
+- **Security:** reference-song lookups always go over HTTPS (a link given as http:// is fetched
+  encrypted).
+- **macOS and Linux:** first releases; on macOS the reference library lives in
+  `~/Library/Application Support/AudioColor`, on Linux in `~/.config/AudioColor`.
 - **Tested** on real Windows, macOS and Linux machines by the CI workflow (every test suite plus
   pluginval at its strictest level), and with new checks: damaged sessions, NaN and random
   automation, 22.05-384 kHz, host bypass, zero-length and oversized blocks, offline rendering,
