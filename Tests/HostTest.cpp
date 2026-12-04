@@ -456,6 +456,14 @@ int main (int argc, char** argv)
             }
         });
 
+        // how fast this machine runs the loop without the GUI (sleeps can be stretched a lot, e.g. by
+        // macOS timer coalescing on a CI runner): the GUI must not slow it down much
+        const double tb0 = juce::Time::getMillisecondCounterHiRes();
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (1000);
+        const double aloneRate = blocks.load() / ((juce::Time::getMillisecondCounterHiRes() - tb0) * 0.001);
+        const int blocksBeforeGui = blocks.load();
+        const double tg0 = juce::Time::getMillisecondCounterHiRes();
+
         if (runningUnderWine())
             std::printf ("      (editor tests skipped under Wine: no DXGI)\n");
         std::unique_ptr<juce::AudioProcessorEditor> editor (runningUnderWine() ? nullptr : plugin->createEditorIfNeeded());
@@ -483,9 +491,12 @@ int main (int argc, char** argv)
             juce::MessageManager::getInstance()->runDispatchLoopUntil (3800); // parameters still move meanwhile
         }
 
+        const double guiRate = (blocks.load() - blocksBeforeGui) / ((juce::Time::getMillisecondCounterHiRes() - tg0) * 0.001);
         running = false;
         audio.join();
-        check (blocks.load() > 250, "Audio thread kept running alongside the GUI (" + juce::String (blocks.load()) + " blocks)");
+        check (aloneRate > 10.0 && guiRate > 0.6 * aloneRate,
+               juce::String::formatted ("Audio thread kept running alongside the GUI: %.0f blocks per second with the editor open, "
+                                        "%.0f without", guiRate, aloneRate));
         plugin->releaseResources();
     }
 

@@ -237,8 +237,12 @@ public:
                     "a new session opens as large as the screen allows (at least 80 % of its height)", fresh);
             const auto old = openWith (0.6, false);
             report (old == fresh, "a 1.5.1 session (zoom 0.6 saved, never chosen) opens at the same size", old);
-            const auto chosen = openWith (0.8, true);
-            report (chosen.getWidth() == 1088 && chosen.getHeight() == 672, "a size the user chose (80 %) is kept", chosen);
+            // (a size that fits this screen: 80 %, or less on a small screen such as a CI runner's)
+            const double fits = AudioColorEditor::largestFittingScale();
+            const double pick = juce::jmin (0.8, std::floor (fits * 0.9 * 100.0) / 100.0);
+            const auto chosen = openWith (pick, true);
+            report (chosen.getWidth() == juce::roundToInt (1360 * pick) && chosen.getHeight() == juce::roundToInt (840 * pick),
+                    (juce::String ("a size the user chose (") + juce::String (juce::roundToInt (pick * 100)) + " %) is kept").toRawUTF8(), chosen);
             const auto tooBig = openWith (2.0, true);
             report (tooBig.getWidth() <= area.getWidth() && tooBig.getHeight() <= area.getHeight(),
                     "a chosen 200 % zoom on this smaller screen opens no larger than the screen", tooBig);
@@ -860,6 +864,12 @@ public:
             // OS pointer is moved along so live position queries agree
             auto mouseEvent = [&editor] (juce::Point<int> screen, juce::ModifierKeys mods)
             {
+               #if JUCE_WINDOWS
+                // moving the real pointer makes Windows send a move without the button, which ends a
+                // drag made of injected events (a real drag holds the button): move it only when no
+                // button is held
+                if (! mods.isAnyMouseButtonDown())
+               #endif
                 juce::Desktop::setMousePosition (screen);
                 if (auto* peer = editor->getPeer())
                     peer->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, peer->globalToLocal (screen.toFloat()), mods,
