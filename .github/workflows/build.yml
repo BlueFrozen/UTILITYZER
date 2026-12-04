@@ -1,0 +1,290 @@
+name: build-and-test
+
+# Builds UTILITYZER on Windows (Visual Studio), macOS (Apple silicon + Intel) and Linux, runs every
+# test suite on each (DSP, processor, host, GUI, pluginval at its strictest level) and packages
+# the installers. A tag v* also drafts a GitHub release with the packages (publish it by hand).
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  VERSION: "1.0.0"
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build libasound2-dev libx11-dev libxrandr-dev libxinerama-dev \
+            libxcursor-dev libxcomposite-dev libfreetype-dev libfontconfig1-dev libcurl4-openssl-dev \
+            libgl1-mesa-dev xvfb
+
+      - name: Configure
+        run: cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build --parallel
+
+      - name: DSP tests
+        run: ./build/AudioColorTests_artefacts/Release/AudioColorTests
+
+      - name: Processor tests
+        run: xvfb-run -a -s "-screen 0 1600x1000x24" ./build/AudioColorSnapshot_artefacts/Release/AudioColorSnapshot --processor-tests
+
+      - name: Host test (loads the VST3 like a DAW)
+        run: xvfb-run -a ./build/AudioColorHostTest_artefacts/Release/AudioColorHostTest build/UTILITYZER_artefacts/Release/VST3/UTILITYZER.vst3
+
+      - name: GUI tests (renders and live mouse / keyboard tests)
+        run: xvfb-run -a -s "-screen 0 1600x1000x24" ./build/AudioColorSnapshot_artefacts/Release/AudioColorSnapshot screenshots-linux
+
+      - name: pluginval (strictness 10)
+        run: |
+          curl -sSL -o pluginval.zip https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_Linux.zip
+          unzip -q pluginval.zip -d pluginval
+          chmod +x pluginval/pluginval
+          xvfb-run -a -s "-screen 0 1600x1000x24" ./pluginval/pluginval --strictness-level 10 --verbose --validate-in-process \
+            --timeout-ms 900000 --output-dir pluginval-linux --validate build/UTILITYZER_artefacts/Release/VST3/UTILITYZER.vst3
+
+      - name: Package
+        run: |
+          name=UTILITYZER-${VERSION}-Linux-x86_64
+          mkdir -p dist/$name
+          cp -R build/UTILITYZER_artefacts/Release/VST3/UTILITYZER.vst3 dist/$name/
+          cp packaging/linux/install.sh packaging/docs/README.txt "packaging/docs/Getting started.txt" dist/$name/
+          cp LICENSE dist/$name/LICENSE.txt
+          cp THIRD-PARTY-NOTICES.txt dist/$name/
+          tar -C dist -czf dist/$name.tar.gz $name
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-linux
+          path: dist/*.tar.gz
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-output-linux
+          path: |
+            screenshots-linux
+            pluginval-linux
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure (newest Visual Studio on the runner)
+        run: cmake -B build -A x64
+
+      - name: Build
+        run: cmake --build build --config Release --parallel
+
+      - name: DSP tests
+        run: build\AudioColorTests_artefacts\Release\AudioColorTests.exe
+
+      - name: Processor tests
+        run: build\AudioColorSnapshot_artefacts\Release\AudioColorSnapshot.exe --processor-tests
+
+      - name: Host test (loads the VST3 like a DAW)
+        run: build\AudioColorHostTest_artefacts\Release\AudioColorHostTest.exe build\UTILITYZER_artefacts\Release\VST3\UTILITYZER.vst3
+
+      - name: GUI tests (renders and live mouse / keyboard tests)
+        # (a hosted runner's desktop can refuse synthetic mouse input: the log shows what ran)
+        continue-on-error: true
+        run: build\AudioColorSnapshot_artefacts\Release\AudioColorSnapshot.exe screenshots-windows
+
+      - name: pluginval (strictness 10)
+        shell: bash   # (waits for pluginval and passes on its exit code)
+        run: |
+          curl -sSL -o pluginval.zip https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_Windows.zip
+          unzip -q pluginval.zip -d pluginval
+          ./pluginval/pluginval.exe --strictness-level 10 --verbose --validate-in-process --timeout-ms 900000 \
+            --output-dir pluginval-windows --validate build/UTILITYZER_artefacts/Release/VST3/UTILITYZER.vst3
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vst3-windows
+          path: build/UTILITYZER_artefacts/Release/VST3/UTILITYZER.vst3
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tools-windows
+          path: build/AudioColorHostTest_artefacts/Release/AudioColorHostTest.exe
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-output-windows
+          path: |
+            screenshots-windows
+            pluginval-windows
+
+  # The installer is made with Debian / Ubuntu's NSIS, which has the 64-bit installer stubs that
+  # the official Windows release of NSIS lacks; then it is tested on Windows.
+  package-windows:
+    needs: windows
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: vst3-windows
+          path: vst3/UTILITYZER.vst3
+
+      - name: Installer and zip
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y nsis zip
+          mkdir -p dist/docs
+          cp packaging/docs/README.txt "packaging/docs/Getting started.txt" THIRD-PARTY-NOTICES.txt dist/docs/
+          cp LICENSE dist/docs/LICENSE.txt
+          makensis -V3 -DVERSION=${VERSION} -DVST3_SRC=$PWD/vst3 -DDOCS_DIR=$PWD/dist/docs \
+            -DOUTFILE=$PWD/dist/UTILITYZER-${VERSION}-Windows-Setup.exe packaging/windows/UTILITYZER.nsi
+          name=UTILITYZER-${VERSION}-Windows
+          mkdir -p dist/$name
+          cp -R vst3/UTILITYZER.vst3 dist/$name/
+          cp dist/docs/* dist/$name/
+          (cd dist && zip -qr $name.zip $name)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-windows
+          path: |
+            dist/*.exe
+            dist/*.zip
+
+  installer-test-windows:
+    needs: package-windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: package-windows
+          path: dist
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: tools-windows
+          path: tools
+
+      - name: Silent install for this user, host test on the installed plug-in, uninstall
+        shell: pwsh
+        run: |
+          $setup = "dist\UTILITYZER-$env:VERSION-Windows-Setup.exe"
+          $p = Start-Process -FilePath $setup -ArgumentList "/S" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "installer exit code $($p.ExitCode)" }
+          $bundle = "$env:LOCALAPPDATA\Programs\Common\VST3\UTILITYZER.vst3"
+          if (-not (Test-Path "$bundle\Contents\x86_64-win\UTILITYZER.vst3")) { throw "not installed: $bundle" }
+          $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\AudioColor UTILITYZER"
+          $entry = Get-ItemProperty $key
+          "Apps & features: $($entry.DisplayName) $($entry.DisplayVersion) by $($entry.Publisher)"
+          .\tools\AudioColorHostTest.exe $bundle
+          if ($LASTEXITCODE -ne 0) { throw "host test on the installed plug-in failed" }
+          $u = Start-Process -FilePath "$env:LOCALAPPDATA\AudioColor\UTILITYZER\Uninstall UTILITYZER.exe" -ArgumentList "/S" -Wait -PassThru
+          Start-Sleep -Seconds 5
+          if (Test-Path $bundle) { throw "still installed after uninstall" }
+          if (Test-Path $key) { throw "Apps & features entry left behind" }
+          "install / host test / uninstall: OK"
+
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Dependencies
+        run: brew install ninja || true
+
+      - name: Configure
+        run: cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=10.13
+
+      - name: Build
+        run: cmake --build build --parallel
+
+      - name: DSP tests
+        run: ./build/AudioColorTests_artefacts/Release/AudioColorTests
+
+      - name: Processor tests
+        run: ./build/AudioColorSnapshot_artefacts/Release/AudioColorSnapshot.app/Contents/MacOS/AudioColorSnapshot --processor-tests
+
+      - name: Host test (loads the VST3 like a DAW)
+        run: ./build/AudioColorHostTest_artefacts/Release/AudioColorHostTest build/UTILITYZER_artefacts/Release/VST3/UTILITYZER.vst3
+
+      - name: GUI tests (renders and live mouse / keyboard tests)
+        # (a hosted runner's desktop can refuse synthetic mouse input: the log shows what ran)
+        continue-on-error: true
+        run: ./build/AudioColorSnapshot_artefacts/Release/AudioColorSnapshot.app/Contents/MacOS/AudioColorSnapshot "$PWD/screenshots-macos"
+
+      - name: pluginval (strictness 10)
+        run: |
+          curl -sSL -o pluginval.zip https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_macOS.zip
+          unzip -q pluginval.zip -d pluginval
+          ./pluginval/pluginval.app/Contents/MacOS/pluginval --strictness-level 10 --verbose --validate-in-process --timeout-ms 900000 \
+            --output-dir pluginval-macos --validate build/UTILITYZER_artefacts/Release/VST3/UTILITYZER.vst3
+
+      - name: Package (pkg and zip)
+        run: |
+          mkdir -p dist/docs
+          cp packaging/docs/README.txt "packaging/docs/Getting started.txt" THIRD-PARTY-NOTICES.txt dist/docs/
+          cp LICENSE dist/docs/LICENSE.txt
+          sh packaging/macos/build_pkg.sh build/UTILITYZER_artefacts/Release/VST3/UTILITYZER.vst3 "$VERSION" dist dist/docs
+          lipo -info "build/UTILITYZER_artefacts/Release/VST3/UTILITYZER.vst3/Contents/MacOS/UTILITYZER"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-macos
+          path: |
+            dist/*.pkg
+            dist/*.zip
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-output-macos
+          path: |
+            screenshots-macos
+            pluginval-macos
+
+  release:
+    needs: [linux, macos, package-windows, installer-test-windows]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: package-*
+          path: release
+          merge-multiple: true
+
+      - name: Source archive and checksums
+        run: |
+          git archive --format=zip --prefix=UTILITYZER-${VERSION}-source/ -o release/UTILITYZER-${VERSION}-source.zip HEAD
+          cd release
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: UTILITYZER-${{ env.VERSION }}-release
+          path: release/*
+
+      - name: Draft a GitHub release (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${GITHUB_REF_NAME}" release/* --draft --title "UTILITYZER ${VERSION}" --notes-file CHANGELOG.md

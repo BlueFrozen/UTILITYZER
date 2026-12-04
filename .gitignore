@@ -1,0 +1,10 @@
+build*/
+dist/
+screenshots-*/
+pluginval*/
+__pycache__/
+*.user
+.DS_Store
+.vs/
+.vscode/
+.idea/

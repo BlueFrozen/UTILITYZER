@@ -1,0 +1,51 @@
+FAMILY: Electronic
+
+SECTION: Downtempo, ambient & internet
+
+GROUP: Downtempo & trip hop | lofi | Warm but not woolly: roll off the extreme sub, let 100-200 Hz carry the warmth, keep the dynamics.
+Downtempo | lofi | 0 0 | | Bonobo, Thievery Corporation
+Trip hop | lofi | 0 1 | | Massive Attack, Portishead, Tricky
+Chillout | lofi | -1 0 | |
+Chillwave | lofi | 0 0 | | Washed Out, Toro y Moi, Neon Indian
+Witch house | cloud | -1 0 | Occult, slowed, reverb-drenched electronics. | Salem, oOoOO
+Nu jazz | lofi | 0 0 | | St Germain, The Cinematic Orchestra
+Folktronica | acoustic | 0 0 | | Four Tet, Bibio
+IDM | dnb | -2 0 1 | | Aphex Twin, Autechre, Boards of Canada, Squarepusher
+Glitch | hyper | -2 0 1 | | Oval, Alva Noto
+Wonky | trap | 0 0 | | Flying Lotus, Hudson Mohawke, Rustie
+Electronica | pop | 0 0 | |
+Plunderphonics | lofi | 0 0 | | The Avalanches, John Oswald
+
+GROUP: Synthwave & retro | pop | Retro synths and gated drums: keep the snare's size without letting the reverb swamp the low mids.
+Synthwave | pop | -1 0 | | The Midnight, Kavinsky, FM-84
+Darksynth | metal | 0 0 | | Perturbator, Carpenter Brut
+Outrun | pop | 0 0 | |
+Future funk | pop | 0 0 | | Yung Bae, Saint Pepsi
+
+GROUP: Vaporwave & internet | lofi | Sample-based and deliberately degraded: keep the character, just stop the low end from getting muddy.
+Vaporwave | lofi | -2 0 | | Macintosh Plus
+Eccojams | lofi | -2 0 | |
+Mallsoft | lofi | -3 -1 | |
+Slushwave | lofi | -3 0 | |
+Signalwave (broken transmission) | lofi | -2 0 | |
+Hardvapour | hyper | 1 0 | |
+Simpsonwave | lofi | -2 0 | |
+Late night lo-fi | lofi | -2 0 | |
+VHS pop | lofi | -1 0 | |
+Utopian virtual | ambient | 0 0 | |
+Barber beats | lofi | -2 0 | |
+Tänzelcore (Keller synth) | pop | 0 0 | |
+Nightcore | hyper | 1 0 | Sped-up, pitched-up remixes. |
+Sped up | hyper | 0 0 | |
+Slowed + reverb | lofi | -1 0 | Slowed edits move the low end down in pitch: check the sub after slowing. |
+
+GROUP: Ambient & experimental | ambient | Space and dynamics come first: control long reverb tails piling up at 100-300 Hz, keep sub drones mono, don't limit hard.
+Ambient | ambient | 0 0 | | Brian Eno, Stars of the Lid
+Dark ambient | ambient | 0 0 | | Lustmord
+Drone | ambient | 0 1 | | Eliane Radigue
+New age | ambient | 0 0 | |
+Space ambient | ambient | 0 0 | |
+Dungeon synth | ambient | 0 0 | Lo-fi synthesizer music with medieval-fantasy moods. | Mortiis, Erang
+Noise | crushed | 1 0 -1 | | Merzbow, Wolf Eyes
+Industrial | metal | 0 0 | | Throbbing Gristle, Nine Inch Nails, Ministry
+Musique concrète | classical | 0 0 | |

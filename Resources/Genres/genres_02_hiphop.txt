@@ -1,0 +1,62 @@
+FAMILY: Hip-Hop
+
+SECTION: Classic, regional & global
+
+GROUP: Golden age & boom bap | boombap | Sampled drums and bass with real dynamics: keep the kick's punch, glue with gentle bus compression, and don't chase trap-level sub.
+Boom bap | boombap | 0 0 | | DJ Premier, Pete Rock, Gang Starr, Nas
+Golden age hip-hop | boombap | -1 0 | | Public Enemy, Eric B. & Rakim, A Tribe Called Quest
+Old-school hip-hop | boombap | -3 -2 2 | | Grandmaster Flash, Sugarhill Gang, Kurtis Blow
+East Coast hardcore | boombap | 0 0 | | Mobb Deep, Wu-Tang Clan, M.O.P.
+Jazz rap | boombap | -1 -1 1 | | A Tribe Called Quest, Digable Planets, Guru
+Conscious hip-hop | boombap | -1 0 | | Common, Mos Def, Talib Kweli
+Alternative hip-hop | boombap | -1 0 | | De La Soul, OutKast, The Pharcyde
+Backpack rap | boombap | -1 0 | | Black Star, Atmosphere, Aesop Rock
+Political hip-hop | boombap | 0 0 | | Public Enemy, dead prez, Run the Jewels
+Turntablism | boombap | -1 -1 1 | | DJ Qbert, Invisibl Skratch Piklz
+Instrumental hip-hop | lofi | 0 0 | | J Dilla, Madlib, Nujabes
+Lo-fi hip-hop | =Lo-fi / Chill | | | Nujabes, J Dilla, idealism
+Chillhop | lofi | 0 0 | |
+Christian hip-hop | trap | 0 0 | | Lecrae, NF
+
+GROUP: West Coast | boombap | Warm, rolling low end with synth leads: fuller upper bass than trap, less extreme sub.
+G-funk | boombap | 0 1 | Synth leads, P-funk samples and rolling bass. | Dr. Dre, Snoop Dogg, Warren G, Nate Dogg
+Gangsta rap | boombap | 0 0 | | N.W.A, Ice Cube, Ice-T
+Hyphy | trap | 1 1 | Bay Area party rap: thumping and uptempo. | E-40, Mac Dre, Keak da Sneak, Too $hort
+Mob music (Bay Area) | trap | 0 0 | | Mozzy, E-40
+Ratchet (LA) | trap | 1 1 | Minimal, clap-heavy West Coast club rap. | DJ Mustard, YG, Ty Dolla $ign
+Jerk rap (2000s LA) | trap | -1 0 | Late-2000s LA jerkin' party rap: sparse, snap-accented beats and siren synths. | New Boyz, Audio Push
+
+GROUP: South | trap | The 808 usually carries the low end: tune it to the key and keep its tail off the kick.
+Southern hip-hop (dirty south) | trap | 0 0 | | OutKast, UGK, 8Ball & MJG
+Crunk | trap | 1 1 -0.5 | | Lil Jon, Ying Yang Twins, Three 6 Mafia
+Snap | trap | 0 0 | | D4L, Dem Franchize Boyz, Soulja Boy
+Chopped and screwed | trap | -2 0 1 | Slowed and pitched down: the low end drops in pitch too, so check the sub after slowing. | DJ Screw, Swishahouse, OG Ron C
+Houston rap | trap | 0 0 | | UGK, Z-Ro, Paul Wall, Slim Thug
+New Orleans bounce | trap | 1 0 | Triggerman beat and call-and-response chants. | Big Freedia, DJ Jubilee, Juvenile
+Miami bass | trap | 1 2 | Booming 808s at fast tempos: a huge sub that must stay clean. | 2 Live Crew, DJ Magic Mike
+Trap (2000s) | trap | 0 0 | | T.I., Gucci Mane, Young Jeezy
+
+GROUP: Midwest & East | trap
+Chopper (fast rap) | trap | 0 0 | | Twista, Tech N9ne, Bone Thugs-n-Harmony
+Detroit hip-hop (classic) | boombap | 0 0 | | Slum Village, Royce da 5'9", Eminem
+Chicago hip-hop | boombap | 0 0 | | Common, Kanye West (early), Lupe Fiasco
+
+GROUP: Pop, melodic & party rap | pop
+Pop rap | pop | 0 1 | | Drake, Post Malone, Jack Harlow
+Melodic rap | trap | -1 0 | | Juice WRLD, Polo G, Rod Wave
+Club rap | trap | 1 1 | |
+Jersey club rap | garage | 1 0 | Jersey club kick patterns and bed-squeak samples under rap. | DJ Sliink, Cookiee Kawaii
+Baltimore club rap | garage | 0 0 | Baltimore's syncopated club kicks paired with rap delivery. | Lor Mark
+Ringtone rap | trap | 0 0 | | Soulja Boy
+Hip house | house | 0 0 | | Jungle Brothers, Tyree Cooper
+
+GROUP: Global hip-hop | trap
+K-hip-hop | trap | 0 0 | | Jay Park, Zico, Epik High
+J-rap | trap | 0 0 | | Awich, BAD HOP
+Desi hip-hop | trap | 0 0 | | DIVINE, Raftaar, Seedhe Maut
+South African hip-hop | trap | 0 0 | | AKA, Nasty C, Cassper Nyovest
+Nigerian rap | drill | 0 0 | | Odumodublvck, Olamide
+Rap en español | boombap | 0 0 | | Canserbero, Residente
+Brazilian hip-hop | boombap | 0 0 | | Racionais MC's, Emicida, Criolo
+French rap (classic) | boombap | 0 0 | | IAM, Suprême NTM, MC Solaar
+UK hip-hop | boombap | 0 0 | | Roots Manuva, Jehst

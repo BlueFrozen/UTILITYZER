@@ -1,0 +1,68 @@
+FAMILY: Pop, R&B & Soul
+
+SECTION: Pop
+
+GROUP: Pop | pop | Pop low end has to translate to phones: make sure the bass has upper harmonics (100-250 Hz), not only sub, and keep the vocal on top.
+Pop | =Pop | | | Taylor Swift, Dua Lipa, The Weeknd
+Dance-pop | pop | 1 0 | | Dua Lipa, Lady Gaga, Kylie Minogue
+Electropop | pop | 1 0 | | Robyn, Charli XCX, CHVRCHES
+Synth-pop | pop | -1 0 | | Depeche Mode, Pet Shop Boys, a-ha
+Teen pop | pop | 0 0 | |
+Indie pop | pop | -1 -1 | | Lorde, Carly Rae Jepsen
+Bedroom pop | lofi | 0 0 | | Clairo, Rex Orange County, beabadoobee
+Dream pop | pop | -2 -2 1 | | Beach House, Cocteau Twins
+Art pop | pop | -1 0 | | Björk, Kate Bush, FKA twigs
+Alt-pop | pop | 0 0 | | Billie Eilish, Lorde
+Sophisti-pop | pop | -2 0 1 | | Sade, Prefab Sprout
+Baroque pop | pop | -2 -2 1 | |
+Chamber pop | acoustic | 0 0 | |
+Bubblegum pop | pop | 0 0 | |
+Adult contemporary | pop | -2 0 1 | |
+Europop | pop | 0 0 | |
+Schlager | pop | -1 0 | |
+Christian pop (CCM) | pop | -1 0 | |
+Eclectic new indie | rock | -1 0 | Guitar-driven alternative blending pop-punk and bedroom acoustic with hip-hop trends such as jerk (SoundCloud 2026). | crayon, Bunii, aeter, yiru
+
+GROUP: Asian pop | pop | Dense, bright productions: keep the vocal stack clear at 2-5 kHz and the low end tight.
+K-pop | pop | 1 0 | | BTS, BLACKPINK, NewJeans, Stray Kids
+J-pop | pop | 0 0 | | Utada Hikaru, YOASOBI, Kenshi Yonezu
+City pop | pop | -2 -2 1 | | Tatsuro Yamashita, Mariya Takeuchi, Anri
+Anison (anime songs) | pop | 1 0 | |
+Vocaloid | pop | 1 0 | |
+Mandopop | pop | 0 0 | | Jay Chou, JJ Lin
+Cantopop | pop | -1 0 | |
+T-pop | pop | 0 0 | |
+OPM | pop | 0 0 | |
+P-pop | pop | 0 0 | |
+V-pop | pop | 0 0 | |
+
+SECTION: R&B, soul & funk
+
+GROUP: R&B | rnb | Smooth low end under a lead vocal: keep the bass warm and controlled, de-mud 200-400 Hz around the vocal, and master with moderate loudness.
+Contemporary R&B | rnb | 0 0 | | Beyoncé, SZA, Usher
+Alternative R&B | rnb | -1 0 | | Frank Ocean, Kelela, The Weeknd (early)
+Trap soul | rnb | 0 1 | | Bryson Tiller, 6LACK, PARTYNEXTDOOR
+Neo soul | rnb | -2 -1 1 | | Erykah Badu, D'Angelo, Jill Scott
+New jack swing | rnb | 0 0 | | Teddy Riley, Bobby Brown, Bell Biv DeVoe
+Quiet storm | rnb | -2 0 1 | |
+90s R&B | rnb | 0 0 | | TLC, Aaliyah, Brandy
+UK R&B | rnb | 0 0 | | Jorja Smith, Cleo Sol
+Afro R&B | afro | -1 0 | |
+
+GROUP: Soul & gospel | rnb | Recorded performances: keep the dynamics and the room, control only real problems.
+Soul | rnb | -3 -2 2 | | Aretha Franklin, Otis Redding, Marvin Gaye
+Motown | rnb | -3 -2 2 | | The Supremes, Stevie Wonder
+Northern soul | rnb | -3 -2 2 | |
+Southern soul | rnb | -3 -2 2 | | Al Green, Wilson Pickett
+Psychedelic soul | rnb | -3 -1 2 | | Sly & the Family Stone
+Gospel | rnb | -2 -1 1 | | Mahalia Jackson, Kirk Franklin
+Contemporary gospel | rnb | -1 0 | | Kirk Franklin, Tasha Cobbs
+
+GROUP: Funk & disco | rnb | Slap or fingered bass and tight drums: keep the bass's attack and don't squash the groove.
+Funk | rnb | -2 0 1 | | James Brown, Parliament-Funkadelic
+P-funk | rnb | -2 0 1 | | Parliament-Funkadelic, Bootsy Collins
+Boogie | rnb | -2 0 1 | |
+Disco | rnb | -2 0 1 | | Chic, Donna Summer, Bee Gees
+Go-go | rnb | -1 0 | DC percussion-driven funk - the root of today's DMV flows. | Chuck Brown, Rare Essence
+Electro-funk | rnb | -1 0 | | Zapp & Roger
+Modern funk | rnb | -1 0 | | Dâm-Funk, Chromeo

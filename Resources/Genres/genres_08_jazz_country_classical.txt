@@ -1,0 +1,77 @@
+FAMILY: Jazz, Blues, Country & Folk
+
+GROUP: Jazz | acoustic | Natural recordings: high-pass rumble, keep the dynamics, and watch 150-300 Hz boom from close-miked bass and piano.
+Jazz | =Acoustic / Jazz / Folk | | | Miles Davis, John Coltrane
+Swing & big band | acoustic | 0 0 | | Duke Ellington, Count Basie
+Bebop | acoustic | 0 0 | | Charlie Parker, Dizzy Gillespie
+Cool jazz | acoustic | 0 0 | | Chet Baker, Dave Brubeck
+Hard bop | acoustic | 0 0 | | Art Blakey, Horace Silver
+Modal jazz | acoustic | 0 0 | | Miles Davis (Kind of Blue)
+Free jazz | acoustic | 0 0 | | Ornette Coleman
+Spiritual jazz | acoustic | 0 0 | | Alice Coltrane, Pharoah Sanders
+Vocal jazz | acoustic | 0 0 | | Ella Fitzgerald, Billie Holiday
+Latin jazz | acoustic | 0 0 | | Tito Puente
+Gypsy jazz | acoustic | 0 0 | | Django Reinhardt
+Jazz fusion | acoustic | 2 2 | | Weather Report, Herbie Hancock, Mahavishnu Orchestra
+Smooth jazz | rnb | -2 0 1 | | Kenny G, George Benson
+Acid jazz | rnb | -1 0 | | Jamiroquai, Incognito
+UK jazz (new wave) | acoustic | 2 2 | | Shabaka Hutchings, Ezra Collective, Nubya Garcia
+
+GROUP: Blues | acoustic | Keep the performance: tame boom and harshness, leave the dynamics.
+Delta blues | acoustic | 0 -1 | | Robert Johnson
+Chicago blues | acoustic | 1 0 | | Muddy Waters, Howlin' Wolf
+Electric blues | rock | -2 0 1 | | B.B. King, Buddy Guy
+Texas blues | rock | -2 0 1 | | Stevie Ray Vaughan
+Soul blues | rnb | -2 0 1 | |
+
+
+GROUP: Country | pop | Vocal-led and natural: keep the low end tidy and the kick and bass clear, without a hip-hop sub.
+Country | pop | -1 -2 1 | | Johnny Cash, Dolly Parton, Chris Stapleton
+Modern country | pop | 0 -1 | | Morgan Wallen, Luke Combs
+Country pop | pop | 0 -1 | | Shania Twain
+Bro-country | pop | 1 0 | | Florida Georgia Line
+Outlaw country | acoustic | 0 0 | | Willie Nelson, Waylon Jennings
+Alt-country | rock | -2 -1 1 | | Wilco, Uncle Tupelo
+Americana | acoustic | 0 0 | | Jason Isbell, Gillian Welch
+Bluegrass | acoustic | 0 -1 | | Bill Monroe, Billy Strings
+Honky-tonk | acoustic | 0 0 | | Hank Williams
+Western swing | acoustic | 0 0 | |
+Red dirt | rock | -1 0 | |
+Country rap | trap | -1 -1 | | Jelly Roll, Upchurch, Colt Ford
+
+GROUP: Folk | acoustic | Natural recordings: high-pass rumble, keep the dynamics, and watch 150-300 Hz boom from close-miked instruments.
+Folk | =Acoustic / Jazz / Folk | | |
+Indie folk | acoustic | 0 0 | | Bon Iver, Fleet Foxes, Phoebe Bridgers
+Folk rock | rock | -2 -1 1 | | The Byrds
+Singer-songwriter | acoustic | 0 0 | | Joni Mitchell, Ed Sheeran
+Celtic | acoustic | 0 0 | | The Chieftains
+Sea shanty | acoustic | 0 0 | |
+Anti-folk | acoustic | 0 0 | |
+Freak folk | acoustic | 0 0 | | Devendra Banhart
+Neofolk | acoustic | 0 0 | |
+Nordic folk | acoustic | 0 0 | |
+Appalachian folk | acoustic | 0 0 | |
+
+FAMILY: Classical & Film
+
+GROUP: Classical | classical | Preserve dynamics and natural tone: control only real problems (rumble, hall boom), no loudness chasing.
+Orchestral | classical | 0 0 | |
+Chamber music | classical | 0 0 | |
+Solo piano | classical | 2 0 | |
+Choral | classical | 0 0 | |
+Opera | classical | 0 0 | |
+Baroque | classical | 0 0 | |
+Minimalism | classical | 0 0 | | Steve Reich, Philip Glass
+Contemporary classical | classical | 0 0 | |
+Neoclassical (modern) | classical | 4 2 | | Ólafur Arnalds, Nils Frahm, Max Richter
+
+GROUP: Film, games & media | classical
+Film score | classical | 4 3 | | Hans Zimmer, John Williams
+Trailer music | edm | -1 0 1 | Hybrid orchestra + synth hits: loud, with a huge low end on the impacts. | Two Steps from Hell, Audiomachine
+Epic music | edm | -2 0 2 | |
+Video game music | pop | -2 0 1 | |
+Chiptune | pop | 1 -2 | Sound-chip square waves are loud and bright: tame 2-5 kHz. | Anamanaguchi, Chipzel
+Musical theatre | pop | -3 -2 2 | |
+Spoken word | classical | 6 0 | |
+Children's music | pop | -2 -1 1 | |
+Meditation & sound healing | ambient | -2 0 | |

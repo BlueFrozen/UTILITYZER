@@ -1,0 +1,44 @@
+UTILITYZER 1.0.0 by AudioColor - getting started
+================================================
+
+1. Where the plug-in is
+   Windows (installer, default): %LOCALAPPDATA%\Programs\Common\VST3\UTILITYZER.vst3
+                                 (C:\Users\<you>\AppData\Local\Programs\Common\VST3)
+   Windows (system folder):      C:\Program Files\Common Files\VST3\UTILITYZER.vst3
+   macOS:                        ~/Library/Audio/Plug-Ins/VST3/UTILITYZER.vst3
+   Linux:                        ~/.vst3/UTILITYZER.vst3
+
+2. Make your DAW see it, then rescan plug-ins
+   REAPER, Bitwig Studio ......... the default folder works as is.
+   Ableton Live .................. Preferences > Plug-ins: turn on "Use VST3 Plug-In Custom Folder"
+                                   and choose the folder above; or install into the system folder.
+   FL Studio, Renoise ............ they only look in C:\Program Files\Common Files\VST3: run the
+                                   installer again and choose that folder (Windows asks for
+                                   administrator rights).
+   Cubase, Studio One, others .... rescan; if UTILITYZER doesn't appear, add the folder in the
+                                   DAW's plug-in settings, or use the system folder.
+   macOS and Linux DAWs scan the folders above by default.
+
+3. Use it
+   Put UTILITYZER LAST on the master bus (after your limiter to judge the final master). Two pages:
+   ANALYZER and UTILITY. Hover anything for a short explanation; HOW IT WORKS goes deeper.
+   To judge your low end against real songs: Feedback panel > + REFERENCE, add 3-5 songs of your
+   genre (a streaming link, an audio file, or a song played in your DAW), then pick them as the
+   target, press RESET and play your mix from the start.
+
+4. Coming from the AudioColor pre-release builds
+   It's the same plug-in under its final name: your sessions load with all their settings.
+   Delete the old AudioColor.vst3 so your DAW doesn't see two copies.
+
+5. Uninstall
+   Windows: Settings > Apps > Installed apps > UTILITYZER (VST3) > Uninstall.
+   macOS:   delete ~/Library/Audio/Plug-Ins/VST3/UTILITYZER.vst3
+   Linux:   ./install.sh --uninstall   (or delete ~/.vst3/UTILITYZER.vst3)
+   Your reference library and settings stay in the AudioColor folder of your user settings
+   (Windows: %APPDATA%\AudioColor, macOS: ~/Library/Application Support/AudioColor,
+   Linux: ~/.config/AudioColor); delete that folder too to remove everything.
+
+6. Windows says "Windows protected your PC"?
+   The installer isn't code-signed yet. Click "More info" > "Run anyway" - or use the zip
+   download, which has nothing to run. Compare the file's SHA-256 checksum with the one on the
+   release page to be sure it's the file that was built.

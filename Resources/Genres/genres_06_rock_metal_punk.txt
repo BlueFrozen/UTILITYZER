@@ -1,0 +1,97 @@
+FAMILY: Rock / Metal
+
+GROUP: Rock | rock | Kick and bass guitar share 60-120 Hz: decide which one owns the very bottom and high-pass the other a little.
+Rock | =Rock / Metal | | | Led Zeppelin, Foo Fighters, Queens of the Stone Age
+Classic rock | rock | -2 0 1 | | The Rolling Stones, Led Zeppelin, The Who
+Hard rock | rock | 0 0 | | AC/DC, Guns N' Roses
+Alternative rock | rock | 0 0 | | Radiohead, R.E.M., Pixies
+Indie rock | rock | -1 0 | | Arctic Monkeys, The Strokes
+Grunge | rock | 0 0 | | Nirvana, Soundgarden, Pearl Jam
+Post-grunge | rock | 1 0 | |
+Garage rock | rock | -1 0 | | The Stooges, The White Stripes
+Psychedelic rock | rock | -2 0 1 | | Pink Floyd (early), Tame Impala
+Progressive rock | rock | -2 0 1 | | Pink Floyd, Yes, King Crimson
+Blues rock | rock | -2 0 1 | | Cream, The Black Keys
+Southern rock | rock | -1 0 | | Lynyrd Skynyrd
+Stoner rock | rock | 0 1 | | Kyuss, Queens of the Stone Age
+Shoegaze | rock | -1 0 | Walls of guitar: watch the 200-500 Hz build-up. | My Bloody Valentine, Slowdive
+Post-rock | rock | -3 0 2 | | Explosions in the Sky, Godspeed You! Black Emperor
+Math rock | rock | -2 0 1 | | Battles, toe
+Noise rock | rock | 0 0 | | Sonic Youth, Big Black
+Post-punk | rock | -1 0 | | Joy Division, Fontaines D.C.
+New wave | rock | -2 0 1 | | Talking Heads, Blondie
+Britpop | rock | -1 0 | | Oasis, Blur, Pulp
+Arena rock | rock | 0 0 | |
+Soft rock | rock | -3 -1 2 | | Eagles
+Yacht rock | rock | -3 -1 2 | |
+Surf rock | rock | -2 -1 1 | |
+Rockabilly | rock | -3 -2 2 | |
+Glam rock | rock | -2 0 1 | |
+Art rock | rock | -2 0 1 | |
+Krautrock | rock | -2 0 1 | | Can, Neu!
+Space rock | rock | -1 0 | |
+Jangle pop | rock | -2 -1 1 | |
+Slowcore | rock | -3 -1 2 | |
+Funk rock | rock | 0 0 | | Red Hot Chili Peppers
+Rap rock | rock | 1 1 | | Beastie Boys
+Pop rock | rock | 1 0 | |
+Power pop | rock | 0 0 | |
+Midwest emo | rock | -1 0 | | American Football, Cap'n Jazz
+J-rock | rock | 0 0 | |
+Visual kei | rock | 0 0 | |
+Latin rock | rock | 0 0 | | Soda Stereo, Maná
+
+
+GROUP: Metal | metal | Kick, bass guitar and down-tuned guitars crowd 60-250 Hz: decide who owns the sub (usually the kick), high-pass the guitars and use dynamic EQ on palm-mute build-ups.
+Heavy metal | metal | -1 0 | | Black Sabbath, Iron Maiden, Judas Priest
+Thrash metal | metal | 0 0 | | Metallica, Slayer, Megadeth
+Speed metal | metal | -1 0 | | Motörhead
+Groove metal | metal | 0 0 | | Pantera, Lamb of God
+Death metal | metal | 0 0 | | Death, Morbid Angel, Cannibal Corpse
+Technical death metal | metal | 0 0 | |
+Melodic death metal | metal | 0 0 | | In Flames, At the Gates
+Black metal | metal | -1 -2 | Thin, cold and treble-heavy by tradition: don't force a modern sub into it. | Mayhem, Darkthrone, Emperor
+Atmospheric black metal | metal | -2 -2 1 | |
+Blackgaze | metal | -1 -1 | Black metal intensity over shoegaze haze. | Deafheaven, Alcest
+Doom metal | metal | -1 1 | | Candlemass, Electric Wizard
+Sludge metal | metal | 1 1 | | Eyehategod, Crowbar
+Stoner metal | metal | 0 1 | | Sleep, Electric Wizard
+Drone metal | metal | -2 1 | | Sunn O)))
+Power metal | metal | 0 0 | | Helloween, Blind Guardian
+Symphonic metal | metal | -1 0 | | Nightwish, Epica
+Progressive metal | metal | -1 0 | | Dream Theater, Tool
+Djent | metal | 1 0 | | Meshuggah, Periphery, Animals as Leaders
+Metalcore | metal | 1 0 | | Killswitch Engage, Architects, Bring Me the Horizon
+Deathcore | metal | 1 1 | | Whitechapel, Suicide Silence, Lorna Shore
+Nu metal | metal | 1 1 | | Korn, Linkin Park, Slipknot
+Rap metal | metal | 0 1 | | Rage Against the Machine, Body Count
+Industrial metal | metal | 1 0 | | Rammstein, Ministry
+Alternative metal | metal | 0 0 | | Deftones, System of a Down
+Gothic metal | metal | 0 0 | | Type O Negative
+Folk metal | metal | -1 0 | | Eluveitie, Korpiklaani
+Grindcore | metal | 1 -1 -1 | | Napalm Death, Pig Destroyer
+Mathcore | metal | 0 0 | | The Dillinger Escape Plan, Converge
+Post-metal | metal | -1 0 | | Isis, Neurosis
+Kawaii metal | metal | 1 0 | | BABYMETAL
+
+
+GROUP: Punk & hardcore | rock | Raw energy over polish: keep the guitars' bite and the drums' attack, and high-pass anything that blurs the kick.
+Punk rock | rock | 1 -1 | | Ramones, Sex Pistols, The Clash
+Hardcore punk | rock | 1 -1 | | Black Flag, Minor Threat, Bad Brains
+Pop punk | rock | 1 0 | | Blink-182, Green Day, Paramore
+Skate punk | rock | 1 0 | | NOFX, Pennywise
+Post-hardcore | rock | 1 0 | | Fugazi, At the Drive-In
+Emo (2000s) | rock | 1 0 | | My Chemical Romance, Taking Back Sunday
+Screamo | rock | 1 0 | |
+Melodic hardcore | rock | 1 0 | |
+Crust punk | metal | 0 0 | |
+D-beat | metal | 0 0 | | Discharge
+Powerviolence | metal | 1 0 | |
+Oi! | rock | 0 0 | | Cock Sparrer, Sham 69
+Street punk | rock | 0 0 | |
+Ska punk | rock | 0 0 | | Sublime, Reel Big Fish, Streetlight Manifesto
+Horror punk | rock | 0 0 | | Misfits
+Garage punk | rock | 0 0 | |
+Riot grrrl | rock | 0 0 | | Bikini Kill, Sleater-Kinney
+Anarcho-punk | rock | 0 0 | | Crass
+Egg punk | rock | -1 -1 | Lo-fi, wiry 2020s punk. | Coneheads

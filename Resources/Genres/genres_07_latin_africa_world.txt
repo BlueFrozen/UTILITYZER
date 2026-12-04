@@ -1,0 +1,145 @@
+FAMILY: Latin & Caribbean
+
+GROUP: Reggaeton & Latin urban | latin | Dembow drives everything: keep the kick and 808 tight and mono, the percussion bright and the vocal on top; masters are loud and dense.
+Reggaeton | latin | 0 0 | | Daddy Yankee, Bad Bunny, J Balvin, Karol G
+Latin trap | trap | 0 1 | | Bad Bunny (early), Anuel AA, Arcángel
+Dembow (Dominican) | latin | 1 0 | Faster, rawer Dominican dembow. | El Alfa, Rochy RD
+Neoperreo | latin | -1 0 | Experimental, diasporic reggaeton beyond traditional perreo. | Tomasa del Real, AKRIILA
+Perreo (old school) | latin | -1 0 | |
+Mexican alt-reggaeton | latin | 0 0 | 2026 SoundCloud scene fusing reggaeton, trap, plugg, alternative and jerk around La Obsession Factory. | Doony Graff, Ezya, Alanis Yuki, GlobalBoy, Nokyya
+Corridos tumbados | latin | -1 -1 1 | Regional Mexican corridos fused with trap and hip-hop. | Natanael Cano, Peso Pluma, Junior H, Fuerza Regida, Eslabon Armado
+Corridos bélicos | latin | -1 -1 1 | |
+RKT (Argentina) | latin | 1 0 | Argentine cumbia-reggaeton party style. |
+Cumbia 420 | latin | 0 0 | | L-Gante
+Guaracha (aleteo) | latin | 1 0 | |
+Champeta | latin | 0 0 | |
+Mambo (Dominican urban) | latin | 1 0 | |
+Latin pop | latin | -1 0 | | Shakira, Enrique Iglesias
+
+GROUP: Latin traditional & regional | latin | Live rhythm sections: keep the percussion's transients and the bass's groove, don't brick-wall it.
+Salsa | latin | -3 -2 2 | | Héctor Lavoe, Celia Cruz, Marc Anthony
+Bachata | latin | -2 -1 1 | | Romeo Santos, Aventura
+Merengue | latin | -2 -1 1 | | Juan Luis Guerra
+Cumbia | latin | -2 -1 1 | | Los Ángeles Azules
+Cumbia villera | latin | -1 0 | |
+Banda | latin | -2 -1 1 | | Banda MS, Banda El Recodo
+Norteño | latin | -3 -2 2 | | Los Tigres del Norte
+Sierreño | latin | -3 -2 2 | |
+Mariachi | acoustic | 0 0 | |
+Vallenato | latin | -3 -2 2 | | Carlos Vives
+Tango | acoustic | 0 0 | | Astor Piazzolla, Carlos Gardel
+Bolero | acoustic | 0 0 | |
+
+GROUP: Brazil | funkbr | Funk BR is famously loud and distorted: heavy saturated bass and tamborzão percussion. Push it, but keep the vocal chant readable and the very low sub under control.
+Funk carioca (baile funk) | funkbr | 0 0 | | DJ Marlboro, Anitta
+Funk mandelão | funkbr | 1 1 -1 | Ultra-loud São Paulo funk with the bass pushed into distortion on purpose. |
+Funk automotivo | funkbr | 1 1 | |
+Funk bruxaria | funkbr | 1 0 | Dark, eerie São Paulo funk. |
+Brega funk | funkbr | 0 0 | |
+Sertanejo | pop | -1 0 | | Marília Mendonça, Jorge & Mateus
+Pagode | latin | -2 -1 1 | |
+Samba | acoustic | 0 0 | |
+Axé | latin | -1 0 | |
+Forró | acoustic | 0 0 | |
+Arrocha | latin | -1 0 | |
+Tecnobrega | latin | 0 0 | |
+MPB | acoustic | 0 0 | | Caetano Veloso, Gilberto Gil
+Bossa nova | acoustic | -1 -1 | | João Gilberto, Antônio Carlos Jobim
+
+GROUP: Caribbean | reggae | Bass is the lead instrument: keep it round and mono, let the riddim breathe, and don't over-limit the skank.
+Reggae | reggae | 0 0 | | Bob Marley, Peter Tosh
+Roots reggae | reggae | -1 0 | |
+Dub | reggae | -2 1 1 | Bass and space: big mono sub and long echoes - don't over-limit. | King Tubby, Lee "Scratch" Perry, Scientist
+Dancehall | reggae | 1 0 | | Vybz Kartel, Sean Paul, Popcaan
+Ragga | reggae | 0 0 | |
+Bashment | reggae | 0 0 | |
+Lovers rock | reggae | -2 -1 1 | |
+Reggae fusion | reggae | 0 0 | |
+Ska | reggae | -2 -2 1 | | The Skatalites
+Rocksteady | reggae | -3 -2 2 | |
+Shatta | reggae | 1 0 | |
+Soca | latin | 1 0 | | Machel Montano
+Calypso | acoustic | 0 0 | |
+Kompa | latin | -2 -1 1 | |
+Zouk | latin | -2 -1 1 | | Kassav'
+Bouyon | latin | 1 0 | |
+
+FAMILY: World
+
+SECTION: Africa
+
+GROUP: West Africa | afro | Percussion-driven groove over a deep bass: keep the percussion crisp, the low end mono and the vocal forward.
+Afrobeats | afro | 0 0 | | Burna Boy, Wizkid, Davido, Rema
+Afrobeat (Fela) | afro | -3 -2 2 | | Fela Kuti, Tony Allen
+Afro-fusion | afro | 0 0 | | Burna Boy
+Alté | afro | -1 0 | | Odunsi (The Engine)
+Naija street-pop | afro | 1 0 | | Olamide
+Afropiano | afro | 0 1 | Afrobeats carried by amapiano log drums. |
+Highlife | afro | -3 -2 2 | |
+Hiplife | afro | 0 0 | |
+Azonto | afro | 0 0 | |
+Coupé-décalé | afro | 0 0 | |
+Afro trap | afro | 0 1 | | MHD
+
+GROUP: Southern & East Africa | afro | Bass-led dance music: keep the bass line's pitch clear and mono and the percussion crisp.
+Amapiano | afro | 0 2 1 | Log-drum basslines are the hook: keep their pitch clear and mono, the percussion crisp, and don't over-limit. | Kabza De Small, DJ Maphorisa, Uncle Waffles, Tyler ICU
+Private school amapiano | afro | -1 1 1 | | Kelvin Momo
+Gqom | afro | 1 1 | Dark, broken-beat Durban house. | DJ Lag, Babes Wodumo
+Kwaito | afro | 0 0 | |
+3-step | afro | 0 0 | |
+Sgubhu | afro | 0 0 | |
+Bacardi | afro | 0 0 | |
+Afro tech | afro | 0 0 | |
+Shangaan electro | afro | 1 0 | |
+Bongo flava | afro | 0 0 | | Diamond Platnumz
+Singeli | afro | 2 0 -1 | Ultra-fast Tanzanian dance music. |
+Gengetone | afro | 0 0 | |
+Kuduro | afro | 1 0 | |
+Kizomba | afro | -2 -1 1 | |
+Soukous | afro | -2 -1 1 | |
+Ndombolo | afro | -1 0 | |
+Mbalax | afro | -2 -1 1 | |
+Ethio-jazz | acoustic | 0 0 | | Mulatu Astatke
+Desert blues | acoustic | 0 0 | | Tinariwen
+
+SECTION: Asia, Middle East & Europe
+
+GROUP: South Asia | pop | Dense arrangements: keep the dhol / tabla transients and the vocal clear above the bass.
+Bollywood (filmi) | pop | 0 0 | | A. R. Rahman, Pritam
+Bhangra | latin | 0 1 | Dhol-driven Punjabi dance music. | Panjabi MC, Diljit Dosanjh
+Punjabi pop | pop | 0 1 | | Diljit Dosanjh, AP Dhillon
+Hindustani classical | classical | 0 0 | |
+Carnatic | classical | 0 0 | |
+Qawwali | acoustic | 0 0 | | Nusrat Fateh Ali Khan
+
+GROUP: Middle East & North Africa | pop | Vocal-led music: keep the voice and the percussion clear, control the low end without thinning the tabla or darbuka.
+Arabic pop | pop | 0 0 | | Amr Diab, Nancy Ajram
+Mahraganat | crushed | 1 1 -1 | Egyptian electro-shaabi: loud, auto-tuned and distorted. |
+Shaabi | pop | 0 0 | |
+Raï | pop | 0 0 | | Khaled, Cheb Mami
+Khaleeji | pop | 0 0 | |
+Dabke | latin | 0 0 | |
+Turkish pop | pop | 0 0 | | Tarkan
+Turkish rap | trap | 0 0 | | Ezhel, Ceza
+Arabesk | acoustic | 0 0 | |
+Persian pop | pop | 0 0 | |
+Mizrahi | pop | 0 0 | |
+
+GROUP: East & Southeast Asia | acoustic
+Enka | acoustic | 0 0 | |
+Guofeng (Chinese style) | acoustic | 0 0 | |
+Dangdut | pop | -1 0 | |
+Dangdut koplo | latin | 0 0 | |
+
+GROUP: Europe (regional) | pop
+Turbo-folk | pop | 1 0 | |
+Manele | pop | 0 0 | |
+Chalga | pop | 0 0 | |
+Laïko | pop | 0 0 | |
+Rebetiko | acoustic | 0 0 | |
+Fado | acoustic | 0 0 | | Amália Rodrigues
+Flamenco | acoustic | 0 0 | | Paco de Lucía
+Nuevo flamenco | latin | -1 0 | | Rosalía
+Chanson | acoustic | 0 0 | | Édith Piaf, Jacques Brel
+Klezmer | acoustic | 0 0 | |
+Polka | acoustic | 0 0 | |

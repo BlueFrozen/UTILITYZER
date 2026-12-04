@@ -1,0 +1,25 @@
+--- a/modules/juce_audio_processors/format_types/juce_VST3Common.h
++++ b/modules/juce_audio_processors/format_types/juce_VST3Common.h
+@@ -690,6 +690,14 @@
+ 
+     void clear() { channelCounter = 0; }
+ 
++    // A host that sends more samples than the maxSamplesPerBlock it announced breaks the VST3
++    // contract, but must not overflow the heap: grow (rarely, on the audio thread) instead.
++    void ensureSamples (int numSamples)
++    {
++        if (numSamples > buffer.getNumSamples())
++            buffer.setSize (buffer.getNumChannels(), numSamples, false, false, true);
++    }
++
+     auto* getNextChannelBuffer() { return buffer.getWritePointer (channelCounter++); }
+ 
+     auto getArrayOfWritePointers() { return buffer.getArrayOfWritePointers(); }
+@@ -771,6 +779,7 @@
+                                             const std::vector<DynamicChannelMapping>& outputMap)
+     {
+         scratchBuffer.clear();
++        scratchBuffer.ensureSamples ((int) data.numSamples);
+         channels.clear();
+ 
+         const auto usedChannels = countUsedClientChannels (inputMap, outputMap);

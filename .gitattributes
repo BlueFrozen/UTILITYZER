@@ -1,0 +1,9 @@
+# The JUCE patch must keep its exact bytes (JUCE's sources use CRLF line endings)
+*.patch -text
+# Shell scripts run on macOS / Linux
+*.sh text eol=lf
+# Binary assets
+*.ttf binary
+*.png binary
+*.ico binary
+*.bmp binary

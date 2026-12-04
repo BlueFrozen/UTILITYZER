@@ -1,0 +1,155 @@
+FAMILY: Electronic
+
+SECTION: Bass music
+
+GROUP: Dubstep & bass | dnb | Keep the sub a clean, sine-like layer in mono and put the movement and distortion in a high-passed mid-bass layer.
+Dubstep (deep, UK) | dnb | -1 2 1 | Sub pressure first: keep the 40-60 Hz wobble clean and mono, leave space between hits. | Skream, Benga, Digital Mystikz, Kode9
+Brostep | dnb | 1 0 -1 | | Skrillex, Excision, Zomboy
+Riddim | dnb | 1 1 -1 | | Subfiltronik
+Tearout | dnb | 1 0 -1 | | Marauda, Kompany
+Deathstep | dnb | 1 0 -1 | |
+Colour bass | dnb | 0 0 | | Chime
+Melodic dubstep | dnb | 0 0 | | Seven Lions, Illenium, Said the Sky
+Wave | cloud | -1 1 | Atmospheric half-time bass music with lush pads. | Skeler, Kareful
+Midtempo bass | dnb | 0 0 | Dark, distorted bass around 100-110 BPM. | Rezz, 1788-L
+Glitch hop | dnb | -1 0 | | The Glitch Mob, KOAN Sound
+Trap (EDM) | edm | 0 1 | Festival trap: 808s and supersaws. | RL Grime, Baauer, Flosstradamus
+Future bass | =EDM / Big Room / Future Bass | | | Flume, San Holo, Illenium
+Hybrid trap | edm | 1 0 | |
+UK bass | garage | 0 0 | | Joy Orbison, Pearson Sound
+
+GROUP: Drum & bass, jungle & breaks | dnb | At 170-180 BPM the kick and the sub must take turns: short kick tail, clean mono sub, distortion in the mid-bass.
+Drum & bass | =Drum & Bass / Dubstep | | | Andy C, Sub Focus, Chase & Status, Pendulum
+Liquid funk | dnb | -1 -1 1 | | High Contrast, Calibre, Netsky
+Neurofunk | dnb | 1 0 -1 | Dense, distorted reese basses: keep the sub sine-like and mono under the mid-bass growl. | Noisia, Phace, Mefjus, Black Sun Empire
+Jump up | dnb | 1 1 -1 | | Hazard, Macky Gee, Kanine
+Dancefloor drum & bass | dnb | 1 0 | Drops commonly sit around -5 to -4 LUFS short-term; pushing further mostly adds distortion. | Sub Focus, Wilkinson, Dimension
+Techstep | dnb | 0 0 | | Ed Rush & Optical, Bad Company
+Darkstep | dnb | 1 0 | |
+Halftime | dnb | 0 1 | Half-time feel at drum & bass tempo. | Ivy Lab, Alix Perez
+Jungle | dnb | -1 1 1 | Chopped amen breaks and ragga basses: keep the break transients alive, don't over-limit. | Goldie, Congo Natty, Shy FX, Remarc
+Ragga jungle | dnb | -1 1 1 | | Congo Natty, Shy FX
+Atmospheric drum & bass | dnb | -2 -1 1 | | LTJ Bukem, PFM
+Drumfunk | dnb | -1 0 1 | | Paradox, Seba
+Sambass | dnb | 0 0 | | DJ Marky, XRS
+Crossbreed | harddance | 1 0 | Drum & bass crossed with hardcore. |
+Breakcore | dnb | 2 0 -1 | Shredded amen breaks at extreme speed; loud and abrasive by design. | Venetian Snares, Sewerslvt
+Footwork jungle (breakcore) | dnb | 1 0 | Fractured rave breakbeats fused with Chicago footwork and jungle bass. | Oyubi, Bønehead
+Digital hardcore | harddance | 2 0 -1 | | Atari Teenage Riot, Alec Empire
+Breakbeat | dnb | -1 0 | | Plump DJs, Stanton Warriors
+Big beat | edm | -1 0 | | The Chemical Brothers, Fatboy Slim, The Prodigy
+Florida breaks | dnb | 0 0 | | DJ Icey
+Electro | house | 0 0 | | Cybotron, Drexciya, Egyptian Lover
+
+SECTION: House & techno
+
+GROUP: House | house | Club low end is mono and kick-driven: keep the kick fundamental (50-60 Hz) dominant and the bassline tucked around it.
+House | =House / Techno | | | Frankie Knuckles, Larry Heard, Kerri Chandler
+Chicago house | house | -1 0 | | Frankie Knuckles, Marshall Jefferson
+Deep house | house | -2 -1 1 | | Larry Heard, Kerri Chandler, Moodymann
+Tech house | house | 0 0 | | Fisher, Chris Lake, Hot Since 82
+Progressive house | house | 0 0 | | Eric Prydz, deadmau5, Sasha
+Melodic house & techno | house | 0 0 | | Tale Of Us, Anyma, Adriatique
+Afro house | afro | 0 0 | | Black Coffee, Keinemusik
+Organic house | house | -2 0 1 | |
+Bass house | house | 1 1 -1 | | Jauz, Joyryde
+Future house | house | 0 0 | | Oliver Heldens, Tchami
+Electro house | edm | 0 0 | | Wolfgang Gartner
+Big room | =EDM / Big Room / Future Bass | | | Martin Garrix, Hardwell, Dimitri Vegas & Like Mike
+Slap house | house | 1 0 | | Imanbek, Alok
+Acid house | house | -1 0 | | Phuture, DJ Pierre
+Garage house | house | -1 0 | | Larry Levan, Masters at Work
+French house | house | 0 0 | | Daft Punk, Cassius, Stardust
+Nu-disco | house | -1 0 | | Purple Disco Machine, Todd Terje
+Lo-fi house | lofi | 0 0 | | DJ Seinfeld, Ross From Friends
+Microhouse | house | -2 0 | | Akufen
+Neo-microhouse | house | -2 0 1 | Slow, loop-based house built on small, detailed textures. | Glob Deejay, Vitaline
+Ghetto house | house | 1 0 | | DJ Funk, DJ Deeon
+Ballroom (vogue) | house | 0 0 | | MikeQ
+Tropical house | edm | -1 0 | | Kygo, Thomas Jack
+Melbourne bounce | edm | 1 0 | | Will Sparks, TJR
+Moombahton | latin | 0 0 | | Dave Nada, Diplo
+Eurodance | pop | 0 0 | | 2 Unlimited, Haddaway, Culture Beat
+Italo disco | pop | -2 0 | |
+Italo dance | edm | 0 0 | | Gigi D'Agostino, Eiffel 65
+Hands up | edm | 1 0 | |
+Hi-NRG | pop | 0 0 | |
+Eurobeat | edm | 0 0 | |
+
+GROUP: Techno | house | Kick-driven and mono below ~120 Hz: keep the kick fundamental dominant and the rumble tuned to it.
+Techno | house | 0 0 | | Jeff Mills, Richie Hawtin, Adam Beyer
+Detroit techno | house | -1 0 | | Juan Atkins, Derrick May, Kevin Saunderson
+Minimal techno | house | -2 0 | | Richie Hawtin, Ricardo Villalobos
+Dub techno | house | -3 0 1 | | Basic Channel, Deepchord
+Acid techno | house | 0 0 | |
+Peak-time techno | house | 1 0 | | Charlotte de Witte, Amelie Lens
+Hypnotic techno | house | -1 0 | |
+Melodic techno | house | 0 0 | | Stephan Bodzin, Tale Of Us
+Industrial techno | house | 1 0 -1 | | Surgeon, Ancient Methods, Perc
+Hard techno | harddance | 0 0 | Tempos keep rising - more and more tracks sit above 180 BPM - with distorted kicks. | Cloudy, Fabitekk, Klangkuenstler
+Schranz | harddance | 1 0 | Dark, distortion-heavy German hard techno. | DJ Rush
+Hardgroove | house | 0 0 | | Ben Sims
+Ambient techno | ambient | 0 0 | | Gas, The Orb
+EBM | metal | 0 0 | | Front 242, DAF, Nitzer Ebb
+Electroclash | house | 0 0 | | Fischerspooner, Miss Kittin & The Hacker
+
+SECTION: Trance, psy & hard dance
+
+GROUP: Trance | trance | Kick and rolling bass share the bottom: keep the kick short, the bass between kicks and mono, and the wide supersaws above 200 Hz.
+Trance | trance | 0 0 | | Armin van Buuren, Paul van Dyk, Tiësto (early)
+Uplifting trance | trance | 0 0 | | Aly & Fila, Ferry Corsten
+Progressive trance | trance | -1 0 | |
+Vocal trance | trance | 0 0 | |
+Tech trance | trance | 1 0 | |
+Hard trance | harddance | 0 0 | |
+Acid trance | trance | 0 0 | |
+New-era trance | trance | 0 0 | 2020s trance revival from DJ-producers worldwide. | DJ HEARTSTRING
+
+GROUP: Psytrance | psycore | At 140-200 BPM the kick and the rolling bass must not overlap: short kick tail, bass notes on the off-steps, everything mono below ~120 Hz.
+Goa trance | trance | -1 0 | | Astral Projection, Juno Reactor
+Psytrance (full-on) | trance | 1 0 | | Infected Mushroom, Astrix, Vini Vici
+Progressive psytrance | trance | 0 0 | | Ace Ventura, Liquid Soul
+Dark psy | psycore | 0 0 | |
+Forest psy | psycore | -1 0 | |
+Hi-tech | psycore | 1 0 | |
+Psycore | =Psycore | | |
+Suomisaundi | trance | -1 0 | |
+Psybient | =Psybient | | | Shpongle, Ott, Carbon Based Lifeforms
+Psydub | psybient | 0 1 | |
+
+GROUP: Hard dance | harddance | The distorted, tuned kick is the bass instrument: tune it to the key, keep it mono, and leave room for its tail between hits.
+Hardstyle | harddance | 0 0 | | Headhunterz, Brennan Heart, Da Tweekaz
+Euphoric hardstyle | harddance | 0 0 | |
+Rawstyle | harddance | 1 0 -1 | | Radical Redemption, Warface, Rebelion
+Gabber | harddance | 1 -1 -1 | Distorted 909 kicks at 160-200 BPM. | Angerfist, Neophyte
+Happy hardcore | harddance | 0 0 | | Scott Brown, Hixxy
+UK hardcore | harddance | 0 0 | | Gammer, Darren Styles
+Frenchcore | harddance | 1 0 | | Dr. Peacock, Sefa
+Uptempo hardcore | harddance | 1 0 | |
+Terrorcore | harddance | 1 0 -1 | |
+Speedcore | harddance | 2 -1 -1 | |
+Extratone | harddance | 2 -1 -1 | |
+Industrial hardcore | harddance | 1 0 | |
+Hard house | harddance | -1 0 | |
+Jumpstyle | harddance | 0 0 | |
+Hardtekk | harddance | 1 0 | Hard, pitched-up rave techno. | Fabitekk
+Makina | harddance | 0 0 | Spanish rave style. |
+Hardbass | harddance | 1 0 | |
+Funkot | harddance | 1 0 | Indonesian funky house / hardcore. |
+
+SECTION: UK garage & club
+
+GROUP: Garage, grime & club | garage | Swung drums over sub bass: keep the sub clean and mono, the shuffle crisp, and make sure any mid-growl bassline still reads on small speakers.
+UK garage | garage | 0 0 | | MJ Cole, Artful Dodger, Todd Edwards
+2-step | garage | 0 0 | | Artful Dodger, Craig David
+Speed garage | garage | 0 0 | |
+Bassline | garage | 1 1 | Wobbly, mid-heavy basslines over 4x4 garage. | T2, DJ Q
+UK funky | garage | 0 0 | | Roska, Crazy Cousinz
+Future garage | garage | -2 0 1 | | Burial
+Post-dubstep | garage | -1 0 | | James Blake, Mount Kimbie
+Jersey club | garage | 1 0 | | DJ Sliink, Cookiee Kawaii
+Baltimore club | garage | 0 0 | | Rod Lee
+Philly club | garage | 0 0 | |
+Footwork (juke) | trap | 0 1 | 160 BPM, chopped vocals and 808 sub. | DJ Rashad, RP Boo, Traxman
+Deconstructed club | hyper | 0 0 | Dance music taken apart into abstract, textural sound design. | Arca, Lotic
+Asian diasporic club | garage | 0 0 | Network of queer and working-class Asian club micro-genres. | Bootleg KTV
