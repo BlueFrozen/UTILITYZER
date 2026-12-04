@@ -213,7 +213,7 @@ inline std::vector<Finding> evaluate (const Metrics& m, const GenreProfile& p, c
             };
 
             juce::String top;
-            for (size_t i = 0; i < juce::jmin<size_t> (3, played.size()); ++i)
+            for (size_t i = 0; i < std::min<size_t> (3, played.size()); ++i)
                 top << (i > 0 ? ", " : "") << name (played[i].second);
 
             const double lead = played[0].first - median;

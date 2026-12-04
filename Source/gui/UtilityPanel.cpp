@@ -252,7 +252,7 @@ void UtilityPanel::resized()
     const int slack = juce::jmax (0, r.getHeight() - fixed - gainKnob - knob);
     const int gap = juce::jmin (24, slack / 3);
 
-    auto captionRow = [&r] (juce::Rectangle<float>& caption, DeltaButton& delta)
+    auto captionRow = [&] (juce::Rectangle<float>& caption, DeltaButton& delta)
     {
         auto row = r.removeFromTop (capH);
         delta.setBounds (row.removeFromRight (34).withSizeKeepingCentre (34, 17));

@@ -219,7 +219,7 @@ private:
 
         // ---- live: last 3 s ----
         {
-            const int n = (int) juce::jmin<int64_t> (hopsSeen, numHops);
+            const int n = (int) std::min<int64_t> (hopsSeen, numHops);
             if (n > 0)
             {
                 Hop w;
