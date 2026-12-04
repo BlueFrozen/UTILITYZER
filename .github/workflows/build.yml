@@ -141,6 +141,14 @@ jobs:
           name: vst3-windows
           path: vst3/UTILITYZER.vst3
 
+      - name: The plug-in needs nothing but Windows (no Visual C++ Redistributable)
+        run: |
+          objdump -p vst3/UTILITYZER.vst3/Contents/x86_64-win/UTILITYZER.vst3 | grep "DLL Name" | tee imports.txt
+          if grep -iE "vcruntime|msvcp|concrt|vcomp|vccorlib" imports.txt; then
+            echo "::error::UTILITYZER.vst3 depends on the Visual C++ runtime DLLs (build with /MT)"
+            exit 1
+          fi
+
       - name: Installer and zip
         run: |
           sudo apt-get update

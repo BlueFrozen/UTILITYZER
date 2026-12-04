@@ -39,17 +39,20 @@ master bus** (after your limiter if you want to judge the final master).
 | FL Studio, Renoise | the system folder `C:\Program Files\Common Files\VST3` - pick it in the installer (Windows then asks for administrator rights) |
 | Cubase, Studio One, others | the default folder; if UTILITYZER doesn't show up after a rescan, add the folder in the DAW's plug-in settings, or use the system folder |
 
-> **Windows may warn before the installer runs.** The installer isn't code-signed yet, so
-> SmartScreen can show *"Windows protected your PC"* for a new download: click **More info** >
-> **Run anyway**. The zip avoids it (a DAW loading a plug-in is never interrupted). Each release
-> lists the SHA-256 checksums of its files so you can check that what you downloaded is what was
-> built.
+> **Windows may warn.** UTILITYZER isn't code-signed yet. For a new download, SmartScreen can
+> show *"Windows protected your PC"* before the installer runs: click **More info** > **Run
+> anyway** (the zip has nothing to run, so SmartScreen doesn't come up there). On a Windows 11 PC
+> with **Smart App Control** turned on, Windows blocks unsigned plug-ins from loading (*"Part of
+> this app has been blocked"*) however they were installed; only a code-signed release avoids
+> that. Each release lists the SHA-256 checksums of its files so you can check that what you
+> downloaded is what was built.
 
 ### macOS 10.13 or later (Apple silicon and Intel)
 
 - **`UTILITYZER-1.0.0-macOS.pkg`** installs into `~/Library/Audio/Plug-Ins/VST3` for your user
-  (no administrator password). It isn't notarized yet: if macOS refuses to open it, right-click
-  it > **Open** (or *System Settings > Privacy & Security > Open Anyway*).
+  (no administrator password). It isn't notarized yet, so macOS stops it the first time: open
+  *System Settings > Privacy & Security* and click **Open Anyway** (on macOS 14 or earlier,
+  right-click the package > **Open** works too).
 - **`UTILITYZER-1.0.0-macOS.zip`**: copy `UTILITYZER.vst3` into `~/Library/Audio/Plug-Ins/VST3`,
   then clear the download flag so your DAW can load it:
   `xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/UTILITYZER.vst3`
@@ -258,7 +261,7 @@ notarize the package.
 - **Frame rates:** the oscilloscope takes up to 240 pictures per second, each only when new audio has arrived, so the host's block rate (about 94 blocks per second at 512 samples and 48 kHz) and your monitor (60, 144, 165, 240 Hz...) decide how many you see; its status line shows the setting and the frames shown.
 - **Name:** DAWs list the plug-in as *UTILITYZER* by *AudioColor*. It keeps the plug-in ID of the pre-release builds (which were called AudioColor), so their sessions load unchanged.
 - **JUCE patch:** `patches/juce-vst3-oversized-blocks.patch` makes JUCE's VST3 wrapper grow its buffer when a host sends more samples than it announced (outside the VST3 rules, but some hosts do) instead of overflowing it. CMake applies it automatically.
-- **Windows binaries:** the release builds come from Visual Studio 2022 with JUCE 8 (GPU drawing) and carry ASLR (high-entropy), DEP, Control Flow Guard and the CET shadow-stack flag. A MinGW cross-build (JUCE 7.0.12) is supported too, mostly for testing under Wine; it has ASLR and DEP.
+- **Windows binaries:** the release builds come from Visual Studio (the newest on GitHub's Windows runners) with JUCE 8 (GPU drawing), have the C++ runtime built in (no Visual C++ Redistributable needed; CI checks the DLL's imports) and carry ASLR (high-entropy), DEP, Control Flow Guard and the CET shadow-stack flag. A MinGW cross-build (JUCE 7.0.12) is supported too, mostly for testing under Wine; it has ASLR and DEP.
 - **"Second window" = second page:** the utility opens in the same plugin window (UTILITY tab), so it works in every DAW without extra windows.
 - **Bass definition:** in Compare, the Bass Room readouts and the GENRES scales, "bass" means below 120 Hz (Butterworth 24 dB/oct).
 - **Tuning genres:** edit `Resources/Genres/genres_*.txt` (format explained at the top of the first file) and rebuild; archetypes are in `Source/coach/GenreTaxonomy.cpp`.

@@ -5,6 +5,11 @@ project(UTILITYZER VERSION 1.0.0 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+# Visual Studio: build the C/C++ runtime into the plug-in (/MT). Otherwise UTILITYZER.vst3 needs the
+# "Microsoft Visual C++ Redistributable" (MSVCP140.dll, VCRUNTIME140.dll), and a DAW on a PC without
+# it can't load the plug-in. Set before JUCE and every target, so all the code uses the same runtime.
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+
 # ---------------------------------------------------------------------------
 # JUCE
 #   Default: downloaded automatically (needs git + internet on first configure).

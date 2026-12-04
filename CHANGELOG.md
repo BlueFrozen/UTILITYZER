@@ -9,13 +9,20 @@ to 1.5.2 below), now under its final name, for Windows, macOS and Linux.
   ID is unchanged, so sessions made with the pre-release builds load with all their settings.
 - **Installers:** a Windows installer that needs no administrator rights (it installs for your
   user; a system folder is possible too, with Windows' permission), a macOS package for your
-  user, and a Linux archive with an install script.
+  user, and a Linux archive with an install script. The Windows plug-in has the C++ runtime built
+  in, so it doesn't need the Visual C++ Redistributable.
 - **Bug fixes:**
   - A session file with a value that isn't a number (damaged or hand-edited) loaded it as NaN:
     the output became NaN for good and the crossover lines vanished. Such values now load as the
     default; a host sending NaN automation gets the same treatment.
   - A host sending more samples per block than it announced overflowed a buffer inside JUCE's
     VST3 wrapper (a crash). The buffer now grows (`patches/`).
+  - With UNITY GAIN on, both gain knobs changing at the same moment from two threads (say,
+    automation on one and the mouse on the other) could freeze the DAW: a lock-order deadlock
+    found with ThreadSanitizer. The knob link now runs on the message thread, and the audio uses
+    minus the input gain directly.
+  - The window read the number of bands while the audio thread was changing it (a data race,
+    also found with ThreadSanitizer). It now reads a value made for sharing between threads.
 - **Security:** reference-song lookups always go over HTTPS (a link given as http:// is fetched
   encrypted).
 - **macOS and Linux:** first releases; on macOS the reference library lives in
