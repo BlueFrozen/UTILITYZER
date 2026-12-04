@@ -100,8 +100,6 @@ jobs:
         run: build\AudioColorHostTest_artefacts\Release\AudioColorHostTest.exe build\UTILITYZER_artefacts\Release\VST3\UTILITYZER.vst3
 
       - name: GUI tests (renders and live mouse / keyboard tests)
-        # (a hosted runner's desktop can refuse synthetic mouse input: the log shows what ran)
-        continue-on-error: true
         run: build\AudioColorSnapshot_artefacts\Release\AudioColorSnapshot.exe screenshots-windows
 
       - name: pluginval (strictness 10)
@@ -223,8 +221,6 @@ jobs:
         run: ./build/AudioColorHostTest_artefacts/Release/AudioColorHostTest build/UTILITYZER_artefacts/Release/VST3/UTILITYZER.vst3
 
       - name: GUI tests (renders and live mouse / keyboard tests)
-        # (a hosted runner's desktop can refuse synthetic mouse input: the log shows what ran)
-        continue-on-error: true
         run: ./build/AudioColorSnapshot_artefacts/Release/AudioColorSnapshot.app/Contents/MacOS/AudioColorSnapshot "$PWD/screenshots-macos"
 
       - name: pluginval (strictness 10)
