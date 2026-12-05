@@ -31,7 +31,8 @@ master bus** (after your limiter if you want to judge the final master).
   needs administrator rights, so Windows asks for permission when the installer starts - the
   standard prompt every plug-in installer shows. It adds an uninstaller to *Settings > Apps*, can
   install into another folder instead (the folder page), and replaces an older copy of the
-  plug-in, including the pre-release `AudioColor.vst3`. Silent install, as administrator:
+  plug-in, including the pre-release `AudioColor.vst3` (if a DAW has it loaded, the installer asks
+  you to close the DAW first). Silent install, as administrator:
   `UTILITYZER-1.0.0-Windows-Setup.exe /S` (add `/D=<folder>` as the last argument for another
   folder).
 - **`UTILITYZER-1.0.0-Windows.zip`** is the plug-in alone, with nothing to run: copy

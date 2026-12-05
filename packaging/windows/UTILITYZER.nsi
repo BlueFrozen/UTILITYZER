@@ -138,6 +138,23 @@ Function CheckFolderWritable
   Delete "$INSTDIR\utilityzer-write-test.tmp"
 FunctionEnd
 
+; A DAW that has UTILITYZER loaded keeps its DLL open: Windows then refuses to replace it, and the
+; bundle would end up half old, half new. Ask to close the DAW first (a silent install stops with 32).
+Function WaitUntilNotInUse
+  retry:
+  ${If} ${FileExists} "$INSTDIR\${BINARY}"
+    ClearErrors
+    FileOpen $0 "$INSTDIR\${BINARY}" a
+    ${If} ${Errors}
+      MessageBox MB_ICONEXCLAMATION|MB_RETRYCANCEL "${PRODUCT} is in use: a DAW has it loaded.$\r$\n$\r$\nClose your DAW (or remove ${PRODUCT} from your project), then click Retry." /SD IDCANCEL IDRETRY retry
+      DetailPrint "${PRODUCT} is in use by a DAW: nothing was changed."
+      SetErrorLevel 32 ; ERROR_SHARING_VIOLATION
+      Abort "${PRODUCT} is in use"
+    ${EndIf}
+    FileClose $0
+  ${EndIf}
+FunctionEnd
+
 ; A copy of this plug-in (any version, either name) in 'folder', removed so the DAW sees one copy.
 !macro RemoveCopyIn folder
   ${If} "${folder}" != "$INSTDIR"
@@ -166,6 +183,7 @@ Section "UTILITYZER (VST3)" SecMain
   ${EndIf}
   FileClose $0
   Delete "$INSTDIR\utilityzer-write-test.tmp"
+  Call WaitUntilNotInUse
 
   ; earlier copies in other folders - an installation into another folder, the per-user folder of
   ; the 1.0.0 test builds - and the pre-release AudioColor.vst3 in any of them

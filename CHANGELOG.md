@@ -9,8 +9,9 @@ to 1.5.2 below), now under its final name, for Windows, macOS and Linux.
   ID is unchanged, so sessions made with the pre-release builds load with all their settings.
 - **Installers into the standard VST3 folders, where every DAW looks:** a Windows installer for
   `C:\Program Files\Common Files\VST3` (Windows asks for permission once, as for any plug-in
-  there; another folder can be chosen, and an older copy - also the pre-release
-  `AudioColor.vst3` - is replaced), a macOS package for `/Library/Audio/Plug-Ins/VST3`, and a
+  there; another folder can be chosen, an older copy - also the pre-release `AudioColor.vst3` -
+  is replaced, and if a DAW has the plug-in loaded it asks you to close the DAW instead of
+  replacing half of it), a macOS package for `/Library/Audio/Plug-Ins/VST3`, and a
   Linux archive with an install script for `~/.vst3`. The Windows plug-in has the C++ runtime
   built in, so it doesn't need the Visual C++ Redistributable; the Linux build runs on Ubuntu
   22.04 / Debian 12 and newer and loads even where libcurl is missing (only the song lookups need

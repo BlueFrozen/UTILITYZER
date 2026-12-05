@@ -234,6 +234,20 @@ jobs:
           .\tools\AudioColorHostTest.exe $bundle
           if ($LASTEXITCODE -ne 0) { throw "host test on the installed plug-in failed" }
 
+          # an update while a DAW has the plug-in loaded: it must stop (32) and leave the bundle whole
+          $sig = '[DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] public static extern IntPtr LoadLibrary (string path);
+                  [DllImport("kernel32.dll")] public static extern bool FreeLibrary (IntPtr module);'
+          $k32 = Add-Type -MemberDefinition $sig -Name Kernel32 -Namespace Loader -PassThru
+          $module = $k32::LoadLibrary("$bundle\Contents\x86_64-win\UTILITYZER.vst3")
+          if ($module -eq [IntPtr]::Zero) { throw "couldn't load the plug-in DLL" }
+          $p = Start-Process -FilePath $setup -ArgumentList "/S" -Wait -PassThru
+          if ($p.ExitCode -ne 32) { throw "installer exit code $($p.ExitCode) while the plug-in was loaded (expected 32)" }
+          if (-not (Test-Path "$bundle\Contents\Resources\moduleinfo.json")) { throw "the bundle was damaged while in use" }
+          $k32::FreeLibrary($module) | Out-Null
+          $p = Start-Process -FilePath $setup -ArgumentList "/S" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "update after the DAW let go: exit code $($p.ExitCode)" }
+          "update while in use: refused (32), bundle intact; after: OK"
+
           $u = Start-Process -FilePath "C:\Program Files\AudioColor\UTILITYZER\Uninstall UTILITYZER.exe" -ArgumentList "/S" -Wait -PassThru
           Start-Sleep -Seconds 5
           if (Test-Path $bundle) { throw "still installed after uninstall" }
