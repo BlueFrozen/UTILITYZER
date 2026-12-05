@@ -585,10 +585,11 @@ inline juce::String findPreviewUrl (const juce::String& html)
     const int i = html.indexOf ("https://p.scdn.co/mp3-preview/");
     if (i < 0)
         return {};
-    int end = i;
-    while (end < html.length() && juce::String ("\"'<> \\\n\r\t&").indexOfChar (html[end]) < 0)
-        ++end;
-    return html.substring (i, end);
+    // (one pass: html[n] and length() walk the UTF-8 text from its start each time, which made a
+    //  long tail after the address quadratic - minutes for a few MB, with no way to cancel)
+    const auto rest = html.substring (i);
+    const int end = rest.indexOfAnyOf ("\"'<> \\\n\r\t&");
+    return end < 0 ? rest : rest.substring (0, end);
 }
 
 /** og:audio (the 30-second MP3), og:title, music:musician_description and music:duration. */

@@ -2149,6 +2149,27 @@ int main (int argc, char** argv)
     }
 
     {
+        // ---- the preview address in a Spotify page: found and cut at the right character, and in one
+        //      pass - indexing the text character by character from the start made a long tail after the
+        //      address quadratic (minutes for a few MB, on a thread nothing could cancel) ----
+        using coach::links::findPreviewUrl;
+        const juce::String url = "https://p.scdn.co/mp3-preview/abc123?cid=x";
+        const bool cut = findPreviewUrl ("<x>\"audioPreview\":{\"url\":\"" + url + "\"}</x>") == url
+                         && findPreviewUrl ("src='" + url + "' ") == url && findPreviewUrl ("no address here").isEmpty()
+                         && findPreviewUrl (url) == url;
+        juce::String tail;
+        tail.preallocateBytes (3 << 20);
+        for (int i = 0; i < (3 << 20) / 64; ++i)
+            tail << "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789ab";
+        const juce::String page = "<html><body>" + juce::String::repeatedString ("<p>text</p>", 1000) + "https://p.scdn.co/mp3-preview/" + tail;
+        const double t0 = juce::Time::getMillisecondCounterHiRes();
+        const auto found = findPreviewUrl (page);
+        const double ms = juce::Time::getMillisecondCounterHiRes() - t0;
+        check (cut && found.length() > (3 << 20), "Preview address: found and cut right in a page", cut ? 1 : 0, 1, 0);
+        check (ms < 1000.0, "Preview address: a 3 MB tail after it takes one pass (ms)", ms, 0, 1000);
+    }
+
+    {
         // ---- the reference library file can't be read (a hand edit broke the XML): adding a song must
         //      not wipe the songs in it - the unreadable file is kept beside the new library ----
         const auto dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("ac_lib_test");

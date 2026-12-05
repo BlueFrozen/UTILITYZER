@@ -44,6 +44,9 @@ to 1.5.2 below), now under its final name, for Windows, macOS and Linux.
     files went through the decoders under the memory checker: no crash, hang or memory error.
   - An unreadable reference library (`References.xml` broken by a hand edit) was replaced by the
     next song you added; it's now kept beside the new one.
+  - Finding the preview address in a Spotify page read the text character by character from its
+    start each time: a long page after the address took minutes on a thread nothing could cancel
+    (closing the plug-in then had to kill it). It's one pass now (3 MB in 30 ms).
 - **Security:** reference-song lookups always go over HTTPS (a link given as http:// is fetched
   encrypted).
 - **macOS and Linux:** first releases; on macOS the reference library lives in
