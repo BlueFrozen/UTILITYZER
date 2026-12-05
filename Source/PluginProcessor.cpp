@@ -1065,7 +1065,7 @@ void AudioColorProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
     juce::ValueTree root ("AudioColorState");
     root.appendChild (apvts.copyState(), nullptr);
-    root.appendChild (uiState.createCopy(), nullptr);
+    root.appendChild (uiStateCopy.get().createCopy(), nullptr); // (any thread: see UiStateCopy)
 
     if (auto xml = root.createXml())
         copyXmlToBinary (*xml, destData);
@@ -1111,6 +1111,12 @@ void AudioColorProcessor::setStateInformation (const void* data, int sizeInBytes
         }
         else
         {
+            // saved from now on, even before the message thread has applied it to the window's tree
+            auto loaded = uiTree.createCopy();
+            ui::migrate (loaded);
+            ui::ensureDefaults (loaded);
+            uiStateCopy.store (loaded);
+
             std::weak_ptr<bool> alive = aliveToken;
             juce::MessageManager::callAsync ([this, alive, uiTree]
             {

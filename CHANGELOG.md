@@ -7,11 +7,14 @@ to 1.5.2 below), now under its final name, for Windows, macOS and Linux.
 
 - **Name:** DAWs list it as *UTILITYZER* by *AudioColor*; the file is `UTILITYZER.vst3`. The plug-in
   ID is unchanged, so sessions made with the pre-release builds load with all their settings.
-- **Installers:** a Windows installer that needs no administrator rights (it installs for your
-  user; a system folder is possible too, with Windows' permission), a macOS package for your
-  user, and a Linux archive with an install script. The Windows plug-in has the C++ runtime built
-  in, so it doesn't need the Visual C++ Redistributable; the Linux build runs on Ubuntu 22.04 /
-  Debian 12 and newer and loads even where libcurl is missing (only the song lookups need it).
+- **Installers into the standard VST3 folders, where every DAW looks:** a Windows installer for
+  `C:\Program Files\Common Files\VST3` (Windows asks for permission once, as for any plug-in
+  there; another folder can be chosen, and an older copy - also the pre-release
+  `AudioColor.vst3` - is replaced), a macOS package for `/Library/Audio/Plug-Ins/VST3`, and a
+  Linux archive with an install script for `~/.vst3`. The Windows plug-in has the C++ runtime
+  built in, so it doesn't need the Visual C++ Redistributable; the Linux build runs on Ubuntu
+  22.04 / Debian 12 and newer and loads even where libcurl is missing (only the song lookups need
+  it).
 - **Bug fixes:**
   - A session file with a value that isn't a number (damaged or hand-edited) loaded it as NaN:
     the output became NaN for good and the crossover lines vanished. Such values now load as the
@@ -24,6 +27,23 @@ to 1.5.2 below), now under its final name, for Windows, macOS and Linux.
     minus the input gain directly.
   - The window read the number of bands while the audio thread was changing it (a data race,
     also found with ThreadSanitizer). It now reads a value made for sharing between threads.
+  - **Display settings reset on every reload:** reopening a session brought back the default FFT
+    size, tilt, response, oscilloscope window / refresh / zoom, LUFS target, feedback mode and
+    tab, page, Bass Room view / gear / FFT / response and A/B mode / cue. The range check added
+    in 1.5.2 took the values a session hands back as text ("14") for damaged ones. They come back
+    now; really damaged values are still reset.
+  - **Saving on another thread:** hosts that save on another thread than the window's (autosave,
+    undo history, duplicating a track) read the display settings while the window was changing
+    them (a data race), and saving right after loading a session on another thread stored the
+    previous settings. Sessions are now saved from a copy kept up to date on every change.
+  - **Damaged audio files** used as a reference or for A/B (or a damaged preview download) could
+    take the DAW down: an AIFF with samples under 8 bits (data before format) crashed JUCE's
+    reader (a division by zero), a WAV claiming thousands of channels made it loop forever, and
+    a header claiming a 2 GHz sample rate asked for gigabytes of memory. Such files are refused
+    with the reason before any audio is read. 378,000 corrupted WAV / AIFF / FLAC / Ogg / MP3
+    files went through the decoders under the memory checker: no crash, hang or memory error.
+  - An unreadable reference library (`References.xml` broken by a hand edit) was replaced by the
+    next song you added; it's now kept beside the new one.
 - **Security:** reference-song lookups always go over HTTPS (a link given as http:// is fetched
   encrypted).
 - **macOS and Linux:** first releases; on macOS the reference library lives in
@@ -31,7 +51,9 @@ to 1.5.2 below), now under its final name, for Windows, macOS and Linux.
 - **Tested** on real Windows, macOS and Linux machines by the CI workflow (every test suite plus
   pluginval at its strictest level), and with new checks: damaged sessions, NaN and random
   automation, 22.05-384 kHz, host bypass, zero-length and oversized blocks, offline rendering,
-  denormals, four instances on four audio threads, and every parameter's text round trip.
+  denormals, four instances on four audio threads, every parameter's text round trip, NaN and
+  infinite samples from upstream with every feature on, saving and loading on other threads, and
+  damaged audio files.
 
 # Pre-release builds (named AudioColor)
 

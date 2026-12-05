@@ -25,19 +25,19 @@ master bus** (after your limiter if you want to judge the final master).
 
 ### Windows 10 / 11 (64-bit)
 
-- **`UTILITYZER-1.0.0-Windows-Setup.exe`** installs for your user account only: **no administrator
-  rights, no UAC prompt**, nothing changed outside your user folder. It puts `UTILITYZER.vst3` in
-  your personal VST3 folder, `%LOCALAPPDATA%\Programs\Common\VST3`, adds an uninstaller to
-  *Settings > Apps*, and can install somewhere else instead (see the table).
+- **`UTILITYZER-1.0.0-Windows-Setup.exe`** installs `UTILITYZER.vst3` into
+  **`C:\Program Files\Common Files\VST3`**, the VST3 folder of Windows that every DAW scans
+  (FL Studio, Ableton Live, Cubase, Studio One, REAPER, Bitwig Studio, Reason...). Writing there
+  needs administrator rights, so Windows asks for permission when the installer starts - the
+  standard prompt every plug-in installer shows. It adds an uninstaller to *Settings > Apps*, can
+  install into another folder instead (the folder page), and replaces an older copy of the
+  plug-in, including the pre-release `AudioColor.vst3`. Silent install, as administrator:
+  `UTILITYZER-1.0.0-Windows-Setup.exe /S` (add `/D=<folder>` as the last argument for another
+  folder).
 - **`UTILITYZER-1.0.0-Windows.zip`** is the plug-in alone, with nothing to run: copy
-  `UTILITYZER.vst3` into a VST3 folder yourself.
-
-| Your DAW | Where UTILITYZER has to be |
-|---|---|
-| REAPER, Bitwig Studio | the default folder works as is |
-| Ableton Live | the default folder, set as *Preferences > Plug-ins > VST3 Plug-In Custom Folder* (or the system folder below) |
-| FL Studio, Renoise | the system folder `C:\Program Files\Common Files\VST3` - pick it in the installer (Windows then asks for administrator rights) |
-| Cubase, Studio One, others | the default folder; if UTILITYZER doesn't show up after a rescan, add the folder in the DAW's plug-in settings, or use the system folder |
+  `UTILITYZER.vst3` into `C:\Program Files\Common Files\VST3` yourself (or, without
+  administrator rights, into any folder your DAW scans - e.g. `%LOCALAPPDATA%\Programs\Common\VST3`,
+  which REAPER and Bitwig Studio look in, or a custom folder set in the DAW).
 
 > **Windows may warn.** UTILITYZER isn't code-signed yet. For a new download, SmartScreen can
 > show *"Windows protected your PC"* before the installer runs: click **More info** > **Run
@@ -49,13 +49,15 @@ master bus** (after your limiter if you want to judge the final master).
 
 ### macOS 10.13 or later (Apple silicon and Intel)
 
-- **`UTILITYZER-1.0.0-macOS.pkg`** installs into `~/Library/Audio/Plug-Ins/VST3` for your user
-  (no administrator password). It isn't notarized yet, so macOS stops it the first time: open
+- **`UTILITYZER-1.0.0-macOS.pkg`** installs into **`/Library/Audio/Plug-Ins/VST3`**, the VST3
+  folder every Mac DAW scans (the Installer asks for an administrator password, as for every
+  plug-in installed there). It isn't notarized yet, so macOS stops it the first time: open
   *System Settings > Privacy & Security* and click **Open Anyway** (on macOS 14 or earlier,
   right-click the package > **Open** works too).
-- **`UTILITYZER-1.0.0-macOS.zip`**: copy `UTILITYZER.vst3` into `~/Library/Audio/Plug-Ins/VST3`,
-  then clear the download flag so your DAW can load it:
-  `xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/UTILITYZER.vst3`
+- **`UTILITYZER-1.0.0-macOS.zip`**: copy `UTILITYZER.vst3` into `/Library/Audio/Plug-Ins/VST3`
+  (or `~/Library/Audio/Plug-Ins/VST3` for your user only), then clear the download flag so your
+  DAW can load it:
+  `xattr -dr com.apple.quarantine /Library/Audio/Plug-Ins/VST3/UTILITYZER.vst3`
 
 ### Linux (x86-64: Ubuntu 22.04, Linux Mint 21, Debian 12, Fedora 36 or newer)
 
@@ -67,8 +69,8 @@ online uses libcurl (your distribution's `curl` package); everything else works 
 
 UTILITYZER is the same plug-in under its final name (DAWs list it as *UTILITYZER* by *AudioColor*,
 with the same plug-in ID), so your sessions load with all their settings. Remove the old
-`AudioColor.vst3` from your VST3 folder so the DAW doesn't see two copies; the installer offers to
-when it can.
+`AudioColor.vst3` from your VST3 folder so the DAW doesn't see two copies - the Windows installer
+does that for you.
 
 ## Privacy and network use
 
@@ -252,9 +254,9 @@ building) and sign `UTILITYZER.vst3` before packaging; on macOS, sign with a Dev
 notarize the package.
 
 ## Tests
-- `AudioColorTests` - 210 checks: EBU Tech 3341/3342 loudness and LRA, K-weighting, true peak, crossovers, filter slopes, feedback analyzer, bass impact, sample-rate preview (the elliptic prototype's ripple, stopband and stability, free rates down to 1 Hz, retuning, constant delay), bit-depth preview (1 to 32 bits, fractional steps), every dither algorithm's noise spectrum against theory, delta signals (polarity, width, phase, DC, gain), DC filter and the IN / OUT DC meters, unity gain with the counter-moving gain knobs (exactly, also while they move), the phase offset's short-way turns, its hold at 0° and DC passing it untouched, the crossover animation (no overshoot, the same motion at 60 and 144 frames per second, a dragged line drawn exactly at the pointer), link parsing and metadata, the official-preview lookup (Spotify page and embed tags, Deezer matching by artist / title / version, accents) and the whole preview pipeline with the network answered locally (decoded in memory, same numbers as a file; set `AUDIOCOLOR_TEST_MP3=<file.mp3>` to run it on a real MP3), file analysis, the key and scale analyzer (progressions, noise, detuning, harmonic minor, Dorian, pentatonic riffs, spelling), the genre library (parses cleanly, 8 families, every underground scene present, every target valid), the bass-hardness model against the meter, room / gear tips, the A/B player (44.1 -> 48 kHz level, pitch and distortion, FREE / CUE / SYNC, loading and ejecting, the length limit at 96 kHz, a rate change before the first play, rendering while another thread loads, ejects and seeks), typed values (decimal comma, thousands, units, empty entries), a stalled server (cancelled in under 2 s, nothing killed) and the security report. `--dump-genres <file.tsv>` exports the library (used to generate GENRES.md).
-- `AudioColorHostTest <UTILITYZER.vst3>` - loads the VST3 like a DAW: zero latency, bit-transparency at 44.1/48/96/192 kHz and odd block sizes, 61 feature states including every listen mode, delta and dither mode, all three converters at free rates down to 1 Hz / 1 bit, width solo / mute, input gain and the phase knob crossing 0°, mono in / out, state save/restore, every parameter's text typed back in, host bypass, zero-length blocks and blocks larger than announced, offline rendering, no denormal slowdown in silence, four instances on four audio threads while editors open and close, the editor running while audio streams on another thread.
-- `AudioColorSnapshot --processor-tests` - 40 checks on the processor itself: Listen L / R / Mid / Side matrices, bit-depth output on the exact grid with the error against theory (with and without dither), the three sample-rate converters (images, aliasing, band limit), width solo / mute, NaN / infinite / huge input, the phase APPLY TO switch (no click), the sample-rate delta (time-aligned: only what the conversion removes), switching the converter on and changing it while playing (no dip, burst or dropout), the UNITY GAIN knob link (switching on, both directions, host gestures, jumps, restored sessions, both knobs moved from two threads at once without a deadlock), all-soloed / all-muted bands cancelling, damaged sessions (junk, cut short, bit flips, NaN / infinite / empty values, another plug-in's session), NaN automation, random automation of every parameter at three sample rates, and 22.05 to 384 kHz sessions with every filter on.
+- `AudioColorTests` - 216 checks: EBU Tech 3341/3342 loudness and LRA, K-weighting, true peak, crossovers, filter slopes, feedback analyzer, bass impact, sample-rate preview (the elliptic prototype's ripple, stopband and stability, free rates down to 1 Hz, retuning, constant delay), bit-depth preview (1 to 32 bits, fractional steps), every dither algorithm's noise spectrum against theory, delta signals (polarity, width, phase, DC, gain), DC filter and the IN / OUT DC meters, unity gain with the counter-moving gain knobs (exactly, also while they move), the phase offset's short-way turns, its hold at 0° and DC passing it untouched, the crossover animation (no overshoot, the same motion at 60 and 144 frames per second, a dragged line drawn exactly at the pointer), link parsing and metadata, the official-preview lookup (Spotify page and embed tags, Deezer matching by artist / title / version, accents) and the whole preview pipeline with the network answered locally (decoded in memory, same numbers as a file; set `AUDIOCOLOR_TEST_MP3=<file.mp3>` to run it on a real MP3), file analysis, the key and scale analyzer (progressions, noise, detuning, harmonic minor, Dorian, pentatonic riffs, spelling), the genre library (parses cleanly, 8 families, every underground scene present, every target valid), the bass-hardness model against the meter, room / gear tips, the A/B player (44.1 -> 48 kHz level, pitch and distortion, FREE / CUE / SYNC, loading and ejecting, the length limit at 96 kHz, a rate change before the first play, rendering while another thread loads, ejects and seeks), typed values (decimal comma, thousands, units, empty entries), a stalled server (cancelled in under 2 s, nothing killed), audio files with impossible sample rates or headers that crash or hang JUCE's readers (refused before reading), damaged WAV / AIFF / FLAC / Ogg / MP3 data through every decoder (`AUDIOCOLOR_FUZZ_ROUNDS` sets how many per format; 300 by default), an unreadable reference library (kept, not overwritten) and the security report. `--dump-genres <file.tsv>` exports the library (used to generate GENRES.md).
+- `AudioColorHostTest <UTILITYZER.vst3>` - loads the VST3 like a DAW: zero latency, bit-transparency at 44.1/48/96/192 kHz and odd block sizes, 61 feature states including every listen mode, delta and dither mode, all three converters at free rates down to 1 Hz / 1 bit, width solo / mute, input gain and the phase knob crossing 0°, mono in / out, state save/restore, every parameter's text typed back in, host bypass, zero-length blocks and blocks larger than announced, offline rendering, no denormal slowdown in silence, a block of NaN / infinity / 1e30 from upstream with 17 feature states (good audio again within a second), four instances on four audio threads while editors open and close, the editor running while audio streams on another thread.
+- `AudioColorSnapshot --processor-tests` - 43 checks on the processor itself: Listen L / R / Mid / Side matrices, bit-depth output on the exact grid with the error against theory (with and without dither), the three sample-rate converters (images, aliasing, band limit), width solo / mute, NaN / infinite / huge input, the phase APPLY TO switch (no click), the sample-rate delta (time-aligned: only what the conversion removes), switching the converter on and changing it while playing (no dip, burst or dropout), the UNITY GAIN knob link (switching on, both directions, host gestures, jumps, restored sessions, both knobs moved from two threads at once without a deadlock), all-soloed / all-muted bands cancelling, every display setting surviving a save and reload, saving and loading on other threads than the window's, damaged sessions (junk, cut short, bit flips, NaN / infinite / empty values, another plug-in's session), NaN automation, random automation of every parameter at three sample rates, and 22.05 to 384 kHz sessions with every filter on.
 - `AudioColorSnapshot <dir>` - renders the interface to PNG with a synthetic track (both pages, zoom levels, A/B, the Bass Room views, the security panel, hover help and the HOW IT WORKS window, the correlation meter in motion), checks that every control's help entry exists, drives the hover help through a real window (rest, travel to the bubble, click, Esc, click outside), drags crossover lines in the spectrum and width views with the mouse (the line stays exactly under the pointer, the width knobs don't move, a parameter jump glides without overshoot), migrates a pre-1.4 session, repairs a damaged one, opens the window at the size the screen allows (and keeps a size you chose), checks the oscilloscope's defaults, cost and redraws (none without new audio, zoom while frozen), types values into every kind of field, clicks the last solo / mute of a band row, then stresses the audio and GUI threads together.
 
 ---

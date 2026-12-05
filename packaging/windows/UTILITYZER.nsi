@@ -1,12 +1,12 @@
 ; UTILITYZER by AudioColor - Windows installer (NSIS 3)
 ;
-; By default it installs the VST3 plug-in for the current user only: no administrator rights and
-; no UAC prompt. Default folder: %LOCALAPPDATA%\Programs\Common\VST3, the per-user VST3 location
-; of the VST3 specification. Nothing else on the system is touched: one plug-in bundle, one folder
-; with the uninstaller and the documents, and an "Apps & features" entry for this user.
+; Installs the VST3 plug-in into C:\Program Files\Common Files\VST3: the VST3 folder of Windows,
+; which every DAW scans. Writing there needs administrator rights, so Windows asks for permission
+; once, when the installer starts (the same for every plug-in installed in that folder). Another
+; folder can be chosen on the folder page.
 ;
-; FL Studio and Renoise only look in C:\Program Files\Common Files\VST3. Choosing that folder is
-; possible too: the installer then restarts itself with administrator rights (Windows asks first).
+; What it installs: the plug-in bundle, the uninstaller with the documents in
+; C:\Program Files\AudioColor\UTILITYZER, and an "Installed apps" entry. Nothing else.
 ;
 ; Build (from the repository root):
 ;   makensis -DVERSION=1.0.0 -DVST3_SRC=<folder holding UTILITYZER.vst3> -DDOCS_DIR=<folder with
@@ -14,11 +14,12 @@
 ;            packaging/windows/UTILITYZER.nsi
 ; Optional code signing of the installer and the uninstaller (both are signed while building):
 ;   -DSIGN_COMMAND="<signing command, %1 = the file to sign>"
+; Silent install: UTILITYZER-<version>-Windows-Setup.exe /S [/D=<folder>]  (as administrator)
 
 Target amd64-unicode          ; a 64-bit installer for a 64-bit plug-in
 ManifestDPIAware true
 ManifestSupportedOS all
-RequestExecutionLevel user
+RequestExecutionLevel admin
 SetCompressor /SOLID lzma
 
 !ifndef VERSION
@@ -38,10 +39,13 @@ SetCompressor /SOLID lzma
 !define COMPANY     "AudioColor"
 !define BUNDLE      "UTILITYZER.vst3"
 !define BINARY      "UTILITYZER.vst3\Contents\x86_64-win\UTILITYZER.vst3"
-!define APPDIR      "$LOCALAPPDATA\AudioColor\UTILITYZER"
+!define APPDIR      "$PROGRAMFILES64\AudioColor\UTILITYZER"
 !define UNINSTALLER "Uninstall UTILITYZER.exe"
 !define ARP_KEY     "Software\Microsoft\Windows\CurrentVersion\Uninstall\AudioColor UTILITYZER"
 !define SETTINGS    "Software\AudioColor\UTILITYZER"
+; the 1.0.0 test builds installed for the current user only, here:
+!define USER_APPDIR "$LOCALAPPDATA\AudioColor\UTILITYZER"
+!define USER_VST3   "$LOCALAPPDATA\Programs\Common\VST3"
 
 !ifdef SIGN_COMMAND
   !finalize '${SIGN_COMMAND}'
@@ -52,8 +56,8 @@ Name "${PRODUCT} ${VERSION}"
 Caption "${PRODUCT} ${VERSION} Setup"
 OutFile "${OUTFILE}"
 BrandingText "${COMPANY} ${PRODUCT} ${VERSION}"
-InstallDir "$LOCALAPPDATA\Programs\Common\VST3"
-InstallDirRegKey HKCU "${SETTINGS}" "VST3Folder"
+InstallDir "$COMMONFILES64\VST3"
+InstallDirRegKey HKLM "${SETTINGS}" "VST3Folder"   ; an update goes where the last installation went
 ShowInstDetails show
 ShowUninstDetails show
 
@@ -80,15 +84,11 @@ VIAddVersionKey /LANG=1033 "OriginalFilename" "UTILITYZER-${VERSION}-Windows-Set
 !define MUI_HEADERIMAGE_RIGHT
 !define MUI_ABORTWARNING
 
-Var Elevated   ; 1 when this instance was restarted with administrator rights for a system folder
-
-!define MUI_PAGE_CUSTOMFUNCTION_PRE SkipWhenElevated
 !define MUI_WELCOMEPAGE_TITLE "${PRODUCT} ${VERSION} by ${COMPANY}"
-!define MUI_WELCOMEPAGE_TEXT "This installs ${PRODUCT}, a master-bus analyzer and utility (VST3 plug-in).$\r$\n$\r$\nBy default it installs for your user account only: no administrator rights are needed and nothing outside your user folder changes.$\r$\n$\r$\nClick Next to continue."
+!define MUI_WELCOMEPAGE_TEXT "This installs ${PRODUCT}, a master-bus analyzer and utility (VST3 plug-in).$\r$\n$\r$\nIt goes into the VST3 folder of Windows (C:\Program Files\Common Files\VST3), where every DAW finds it.$\r$\n$\r$\nClick Next to continue."
 !insertmacro MUI_PAGE_WELCOME
-!define MUI_PAGE_CUSTOMFUNCTION_PRE SkipWhenElevated
 !insertmacro MUI_PAGE_LICENSE "${DOCS_DIR}\LICENSE.txt"
-!define MUI_DIRECTORYPAGE_TEXT_TOP "The default is your personal VST3 folder (no administrator rights). REAPER and Bitwig Studio look there; in Ableton Live set it as the VST3 custom folder.$\r$\n$\r$\nFL Studio and Renoise only look in C:\Program Files\Common Files\VST3 - choose that folder for them; Windows will then ask for administrator rights."
+!define MUI_DIRECTORYPAGE_TEXT_TOP "${PRODUCT} is installed into the VST3 folder of Windows: FL Studio, Ableton Live, Cubase, Studio One, REAPER, Bitwig Studio and every other VST3 host look there.$\r$\n$\r$\nChoose another folder only if your DAW is set up to scan it."
 !define MUI_DIRECTORYPAGE_TEXT_DESTINATION "VST3 folder"
 !define MUI_PAGE_CUSTOMFUNCTION_LEAVE CheckFolderWritable
 !insertmacro MUI_PAGE_DIRECTORY
@@ -105,47 +105,52 @@ Var Elevated   ; 1 when this instance was restarted with administrator rights fo
 
 !insertmacro MUI_LANGUAGE "English"
 
+; Windows normally starts the installer with administrator rights (it asks first). If it didn't
+; (the permission prompt is switched off for a standard account), say so instead of failing later.
+!macro RequireAdmin
+  UserInfo::GetAccountType
+  Pop $0
+  ${If} $0 != "admin"
+    MessageBox MB_ICONSTOP|MB_OK "Installing ${PRODUCT} into the VST3 folder of Windows needs administrator rights.$\r$\n$\r$\nRight-click the installer and choose 'Run as administrator', or ask the administrator of this PC." /SD IDOK
+    SetErrorLevel 740 ; ERROR_ELEVATION_REQUIRED
+    Quit
+  ${EndIf}
+!macroend
+
 Function .onInit
-  StrCpy $Elevated 0
-  ${GetParameters} $R0
-  ClearErrors
-  ${GetOptions} $R0 "/ELEVATED" $R1
-  ${IfNot} ${Errors}
-    StrCpy $Elevated 1
-  ${EndIf}
+  !insertmacro RequireAdmin
 FunctionEnd
 
-Function SkipWhenElevated
-  ; restarted as administrator: welcome and licence were already shown
-  ${If} $Elevated == 1
-    Abort
-  ${EndIf}
+Function un.onInit
+  !insertmacro RequireAdmin
 FunctionEnd
 
-; The chosen folder must be writable. A folder in your user profile always is; for a system folder
-; (C:\Program Files\...) the installer restarts itself with administrator rights, if you agree.
+; The chosen folder must be writable (a read-only or network folder might not be).
 Function CheckFolderWritable
   ClearErrors
   CreateDirectory "$INSTDIR"
   FileOpen $0 "$INSTDIR\utilityzer-write-test.tmp" w
-  ${IfNot} ${Errors}
-    FileClose $0
-    Delete "$INSTDIR\utilityzer-write-test.tmp"
-    Return
-  ${EndIf}
-  ${If} $Elevated == 1
-    MessageBox MB_ICONSTOP|MB_OK "Windows doesn't allow writing to$\r$\n$INSTDIR$\r$\neven with administrator rights. Please choose another folder."
+  ${If} ${Errors}
+    MessageBox MB_ICONSTOP|MB_OK "Windows doesn't allow writing to$\r$\n$INSTDIR$\r$\nPlease choose another folder."
     Abort
   ${EndIf}
-  MessageBox MB_ICONQUESTION|MB_YESNO "Installing into$\r$\n$INSTDIR$\r$\nneeds administrator rights.$\r$\n$\r$\nContinue as administrator? (Windows asks for permission.) Choose No to pick another folder." /SD IDNO IDNO stay
-  ClearErrors
-  ExecShell "runas" "$EXEPATH" '/ELEVATED /D=$INSTDIR'
-  ${IfNot} ${Errors}
-    Quit
-  ${EndIf}
-  stay:
-  Abort
+  FileClose $0
+  Delete "$INSTDIR\utilityzer-write-test.tmp"
 FunctionEnd
+
+; A copy of this plug-in (any version, either name) in 'folder', removed so the DAW sees one copy.
+!macro RemoveCopyIn folder
+  ${If} "${folder}" != "$INSTDIR"
+  ${AndIf} ${FileExists} "${folder}\${BINARY}"
+    DetailPrint "Removing the earlier copy in ${folder}"
+    RMDir /r "${folder}\${BUNDLE}"
+  ${EndIf}
+  ; the pre-release builds were called AudioColor.vst3: the same plug-in to a DAW
+  ${If} ${FileExists} "${folder}\AudioColor.vst3\Contents\x86_64-win\AudioColor.vst3"
+    DetailPrint "Removing the pre-release AudioColor.vst3 from ${folder}"
+    RMDir /r "${folder}\AudioColor.vst3"
+  ${EndIf}
+!macroend
 
 Section "UTILITYZER (VST3)" SecMain
   SectionIn RO
@@ -155,23 +160,43 @@ Section "UTILITYZER (VST3)" SecMain
   CreateDirectory "$INSTDIR"
   FileOpen $0 "$INSTDIR\utilityzer-write-test.tmp" w
   ${If} ${Errors}
-    DetailPrint "Can't write to $INSTDIR (it needs administrator rights): nothing was installed."
+    DetailPrint "Can't write to $INSTDIR: nothing was installed."
     SetErrorLevel 5
     Abort "Can't write to $INSTDIR"
   ${EndIf}
   FileClose $0
   Delete "$INSTDIR\utilityzer-write-test.tmp"
 
-  ; an earlier installation in another folder: remove that copy, so the DAW finds only one
-  ReadRegStr $1 HKCU "${SETTINGS}" "VST3Folder"
+  ; earlier copies in other folders - an installation into another folder, the per-user folder of
+  ; the 1.0.0 test builds - and the pre-release AudioColor.vst3 in any of them
+  ReadRegStr $1 HKLM "${SETTINGS}" "VST3Folder"
   ${If} $1 != ""
-  ${AndIf} $1 != $INSTDIR
-  ${AndIf} ${FileExists} "$1\${BINARY}"
-    DetailPrint "Removing the earlier copy in $1"
-    RMDir /r "$1\${BUNDLE}"
+    !insertmacro RemoveCopyIn "$1"
   ${EndIf}
+  !insertmacro RemoveCopyIn "$INSTDIR"
+  !insertmacro RemoveCopyIn "$COMMONFILES64\VST3"
+  !insertmacro RemoveCopyIn "${USER_VST3}"
+  ReadRegStr $2 HKCU "${SETTINGS}" "VST3Folder"
+  ${If} $2 != ""
+    !insertmacro RemoveCopyIn "$2"
+  ${EndIf}
+  ; ... and the per-user test build's uninstaller, documents and Installed-apps entry
+  ${If} ${FileExists} "${USER_APPDIR}\${UNINSTALLER}"
+    DetailPrint "Removing the per-user test installation's uninstaller"
+    Delete "${USER_APPDIR}\README.txt"
+    Delete "${USER_APPDIR}\LICENSE.txt"
+    Delete "${USER_APPDIR}\THIRD-PARTY-NOTICES.txt"
+    Delete "${USER_APPDIR}\Getting started.txt"
+    Delete "${USER_APPDIR}\UTILITYZER.ico"
+    Delete "${USER_APPDIR}\${UNINSTALLER}"
+    RMDir "${USER_APPDIR}"
+    RMDir "$LOCALAPPDATA\AudioColor"   ; only if empty
+  ${EndIf}
+  DeleteRegKey HKCU "${ARP_KEY}"
+  DeleteRegKey HKCU "${SETTINGS}"
+  DeleteRegKey /ifempty HKCU "Software\AudioColor"
 
-  ; the plug-in bundle (replaces an earlier version of UTILITYZER in this folder)
+  ; the plug-in bundle (after the clean-up above: a folder can have more than one spelling)
   RMDir /r "$INSTDIR\${BUNDLE}"
   SetOutPath "$INSTDIR"
   File /r "${VST3_SRC}\${BUNDLE}"
@@ -185,65 +210,31 @@ Section "UTILITYZER (VST3)" SecMain
   File "UTILITYZER.ico"
   WriteUninstaller "${APPDIR}\${UNINSTALLER}"
 
-  ; remember the folder, and list the plug-in in Apps & features (for this user)
-  WriteRegStr HKCU "${SETTINGS}" "VST3Folder" "$INSTDIR"
-  WriteRegStr HKCU "${SETTINGS}" "Version" "${VERSION}"
-  WriteRegStr HKCU "${ARP_KEY}" "DisplayName" "${PRODUCT} (VST3)"
-  WriteRegStr HKCU "${ARP_KEY}" "DisplayVersion" "${VERSION}"
-  WriteRegStr HKCU "${ARP_KEY}" "Publisher" "${COMPANY}"
-  WriteRegStr HKCU "${ARP_KEY}" "DisplayIcon" "${APPDIR}\UTILITYZER.ico"
-  WriteRegStr HKCU "${ARP_KEY}" "InstallLocation" "$INSTDIR\${BUNDLE}"
-  WriteRegStr HKCU "${ARP_KEY}" "UninstallString" '"${APPDIR}\${UNINSTALLER}"'
-  WriteRegStr HKCU "${ARP_KEY}" "QuietUninstallString" '"${APPDIR}\${UNINSTALLER}" /S'
-  WriteRegDWORD HKCU "${ARP_KEY}" "NoModify" 1
-  WriteRegDWORD HKCU "${ARP_KEY}" "NoRepair" 1
-  ${GetSize} "$INSTDIR\${BUNDLE}" "/S=0K" $2 $3 $4
-  IntFmt $2 "0x%08X" $2
-  WriteRegDWORD HKCU "${ARP_KEY}" "EstimatedSize" "$2"
-
-  ; a pre-release build named AudioColor.vst3 is the same plug-in to a DAW: two copies confuse it
-  ${If} ${FileExists} "$INSTDIR\AudioColor.vst3\Contents\x86_64-win\AudioColor.vst3"
-    DetailPrint "Removing the pre-release AudioColor.vst3 from this folder"
-    RMDir /r "$INSTDIR\AudioColor.vst3"
-  ${EndIf}
-  ${If} $INSTDIR != "$COMMONFILES64\VST3"
-  ${AndIf} ${FileExists} "$COMMONFILES64\VST3\AudioColor.vst3\Contents\x86_64-win\AudioColor.vst3"
-    MessageBox MB_ICONINFORMATION|MB_OK "A pre-release build of this plug-in (AudioColor.vst3) is in$\r$\n$COMMONFILES64\VST3$\r$\n$\r$\nYour DAW would see two copies of the same plug-in: delete that AudioColor.vst3 folder (it needs administrator rights). Your sessions keep working with ${PRODUCT}." /SD IDOK
-  ${EndIf}
+  ; remember the folder, and list the plug-in in Installed apps (for every user of this PC)
+  WriteRegStr HKLM "${SETTINGS}" "VST3Folder" "$INSTDIR"
+  WriteRegStr HKLM "${SETTINGS}" "Version" "${VERSION}"
+  WriteRegStr HKLM "${ARP_KEY}" "DisplayName" "${PRODUCT} (VST3)"
+  WriteRegStr HKLM "${ARP_KEY}" "DisplayVersion" "${VERSION}"
+  WriteRegStr HKLM "${ARP_KEY}" "Publisher" "${COMPANY}"
+  WriteRegStr HKLM "${ARP_KEY}" "DisplayIcon" "${APPDIR}\UTILITYZER.ico"
+  WriteRegStr HKLM "${ARP_KEY}" "InstallLocation" "$INSTDIR\${BUNDLE}"
+  WriteRegStr HKLM "${ARP_KEY}" "UninstallString" '"${APPDIR}\${UNINSTALLER}"'
+  WriteRegStr HKLM "${ARP_KEY}" "QuietUninstallString" '"${APPDIR}\${UNINSTALLER}" /S'
+  WriteRegDWORD HKLM "${ARP_KEY}" "NoModify" 1
+  WriteRegDWORD HKLM "${ARP_KEY}" "NoRepair" 1
+  ${GetSize} "$INSTDIR\${BUNDLE}" "/S=0K" $3 $4 $5
+  IntFmt $3 "0x%08X" $3
+  WriteRegDWORD HKLM "${ARP_KEY}" "EstimatedSize" "$3"
 SectionEnd
 
 Section "Uninstall"
-  ; the folder comes from the command line when this uninstaller restarted itself as administrator
-  ${GetParameters} $R0
-  ClearErrors
-  ${GetOptions} $R0 "/FOLDER=" $1
-  ${If} ${Errors}
-    ReadRegStr $1 HKCU "${SETTINGS}" "VST3Folder"
-  ${EndIf}
-
+  ReadRegStr $1 HKLM "${SETTINGS}" "VST3Folder"
   ${If} $1 != ""
   ${AndIf} ${FileExists} "$1\${BINARY}"
-    ClearErrors
-    FileOpen $0 "$1\utilityzer-write-test.tmp" w
-    ${If} ${Errors}
-      ; a system folder: removing the plug-in from it needs administrator rights
-      ClearErrors
-      ${GetOptions} $R0 "/ELEVATED" $R1
-      ${If} ${Errors}
-        MessageBox MB_ICONQUESTION|MB_YESNO "${PRODUCT} is in$\r$\n$1$\r$\nwhich needs administrator rights to change.$\r$\n$\r$\nContinue as administrator? (Windows asks for permission.)" /SD IDNO IDNO keep
-        ClearErrors
-        ExecShell "runas" "${APPDIR}\${UNINSTALLER}" '/ELEVATED "/FOLDER=$1"'
-        ${IfNot} ${Errors}
-          Quit
-        ${EndIf}
-      ${EndIf}
-      keep:
-      MessageBox MB_ICONEXCLAMATION|MB_OK "${PRODUCT} was not removed from$\r$\n$1$\r$\nDelete its UTILITYZER.vst3 folder as administrator, then run this uninstaller again." /SD IDOK
-      Abort
-    ${EndIf}
-    FileClose $0
-    Delete "$1\utilityzer-write-test.tmp"
     RMDir /r "$1\${BUNDLE}"
+    ${If} ${FileExists} "$1\${BUNDLE}"
+      MessageBox MB_ICONEXCLAMATION|MB_OK "$1\${BUNDLE} couldn't be removed completely (is a DAW using it?).$\r$\nClose your DAW and delete that folder." /SD IDOK
+    ${EndIf}
   ${EndIf}
 
   Delete "${APPDIR}\README.txt"
@@ -253,8 +244,9 @@ Section "Uninstall"
   Delete "${APPDIR}\UTILITYZER.ico"
   Delete "${APPDIR}\${UNINSTALLER}"
   RMDir "${APPDIR}"
-  RMDir "$LOCALAPPDATA\AudioColor"   ; only if empty: your reference library and settings (in %APPDATA%) stay
-  DeleteRegKey HKCU "${ARP_KEY}"
-  DeleteRegKey HKCU "${SETTINGS}"
-  DeleteRegKey /ifempty HKCU "Software\AudioColor"
+  RMDir "$PROGRAMFILES64\AudioColor"   ; only if empty
+  DeleteRegKey HKLM "${ARP_KEY}"
+  DeleteRegKey HKLM "${SETTINGS}"
+  DeleteRegKey /ifempty HKLM "Software\AudioColor"
+  ; your reference library and settings (%APPDATA%\AudioColor) stay
 SectionEnd

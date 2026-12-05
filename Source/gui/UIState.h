@@ -1,6 +1,7 @@
 #pragma once
 
 #include <juce_data_structures/juce_data_structures.h>
+#include <cmath>
 
 /** Keys + defaults for display-only settings stored in AudioColorProcessor::uiState. */
 namespace ui
@@ -90,19 +91,34 @@ inline void ensureDefaults (juce::ValueTree& t)
     def (stateVersion, 2);
 
     // a damaged or foreign session: bring every value back into range (a 0 dB range divided by zero,
-    // an FFT size the menu doesn't offer re-allocated the analyzer on every frame)
-    auto number = [] (const juce::var& v) { return v.isInt() || v.isInt64() || v.isDouble() || v.isBool(); };
+    // an FFT size the menu doesn't offer re-allocated the analyzer on every frame). A saved session
+    // hands every value back as text ("14": XML has no types) - a number all the same; "nan", "inf"
+    // or words are not. Values are stored as numbers again.
+    auto number = [] (const juce::var& v, double& out)
+    {
+        if (v.isInt() || v.isInt64() || v.isDouble() || v.isBool())
+            out = (double) v;
+        else if (const auto s = v.toString().trim(); v.isString() && s.isNotEmpty() && s.containsOnly ("0123456789+-.eE"))
+            out = s.getDoubleValue();
+        else
+            return false;
+        return std::isfinite (out);
+    };
     auto clampInt = [&t, number] (const juce::Identifier& id, int lo, int hi, int fallback)
     {
         const auto v = t.getProperty (id);
-        if (! number (v) || (int) v < lo || (int) v > hi)
-            t.setProperty (id, fallback, nullptr);
+        double x = 0.0;
+        const int value = number (v, x) && x >= lo && x <= hi ? (int) x : fallback;
+        if (! (v.isInt() && (int) v == value))
+            t.setProperty (id, value, nullptr);
     };
     auto clampDouble = [&t, number] (const juce::Identifier& id, double lo, double hi, double fallback)
     {
         const auto v = t.getProperty (id);
-        if (! number (v) || ! ((double) v >= lo && (double) v <= hi)) // (NaN fails too)
-            t.setProperty (id, fallback, nullptr);
+        double x = 0.0;
+        const double value = number (v, x) && x >= lo && x <= hi ? x : fallback;
+        if (! (v.isDouble() && (double) v == value))
+            t.setProperty (id, value, nullptr);
     };
     clampInt (viewMode, 0, numViewModes - 1, 0);
     clampInt (fftOrder, 11, 15, 13);

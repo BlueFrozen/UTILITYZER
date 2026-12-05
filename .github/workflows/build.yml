@@ -206,24 +206,55 @@ jobs:
           name: tools-windows
           path: tools
 
-      - name: Silent install for this user, host test on the installed plug-in, uninstall
+      - name: Silent install into the VST3 folder of Windows, host test on the installed plug-in, uninstall
         shell: pwsh
         run: |
+          # what a tester of the per-user 1.0.0 test builds, and of the pre-release, has on the PC: both get replaced
+          $oldUser = "$env:LOCALAPPDATA\Programs\Common\VST3"
+          New-Item -ItemType Directory -Force "$oldUser\UTILITYZER.vst3\Contents\x86_64-win" | Out-Null
+          Set-Content "$oldUser\UTILITYZER.vst3\Contents\x86_64-win\UTILITYZER.vst3" "old"
+          New-Item -Force "HKCU:\Software\AudioColor\UTILITYZER" | Out-Null
+          Set-ItemProperty "HKCU:\Software\AudioColor\UTILITYZER" VST3Folder $oldUser
+          $vst3 = "$env:CommonProgramFiles\VST3"
+          New-Item -ItemType Directory -Force "$vst3\AudioColor.vst3\Contents\x86_64-win" | Out-Null
+          Set-Content "$vst3\AudioColor.vst3\Contents\x86_64-win\AudioColor.vst3" "pre-release"
+
           $setup = "dist\UTILITYZER-$env:VERSION-Windows-Setup.exe"
           $p = Start-Process -FilePath $setup -ArgumentList "/S" -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "installer exit code $($p.ExitCode)" }
-          $bundle = "$env:LOCALAPPDATA\Programs\Common\VST3\UTILITYZER.vst3"
+          $bundle = "$vst3\UTILITYZER.vst3"
           if (-not (Test-Path "$bundle\Contents\x86_64-win\UTILITYZER.vst3")) { throw "not installed: $bundle" }
-          $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\AudioColor UTILITYZER"
+          if ($bundle -ne "C:\Program Files\Common Files\VST3\UTILITYZER.vst3") { throw "unexpected folder $bundle" }
+          if (Test-Path "$oldUser\UTILITYZER.vst3") { throw "the per-user copy is still there" }
+          if (Test-Path "$vst3\AudioColor.vst3") { throw "the pre-release AudioColor.vst3 is still there" }
+          if (Test-Path "HKCU:\Software\AudioColor\UTILITYZER") { throw "the per-user settings are still there" }
+          $key = "HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\AudioColor UTILITYZER"
           $entry = Get-ItemProperty $key
-          "Apps & features: $($entry.DisplayName) $($entry.DisplayVersion) by $($entry.Publisher)"
+          "Installed apps: $($entry.DisplayName) $($entry.DisplayVersion) by $($entry.Publisher), in $($entry.InstallLocation)"
           .\tools\AudioColorHostTest.exe $bundle
           if ($LASTEXITCODE -ne 0) { throw "host test on the installed plug-in failed" }
-          $u = Start-Process -FilePath "$env:LOCALAPPDATA\AudioColor\UTILITYZER\Uninstall UTILITYZER.exe" -ArgumentList "/S" -Wait -PassThru
+
+          $u = Start-Process -FilePath "C:\Program Files\AudioColor\UTILITYZER\Uninstall UTILITYZER.exe" -ArgumentList "/S" -Wait -PassThru
           Start-Sleep -Seconds 5
           if (Test-Path $bundle) { throw "still installed after uninstall" }
-          if (Test-Path $key) { throw "Apps & features entry left behind" }
+          if (Test-Path $key) { throw "Installed apps entry left behind" }
+          if (Test-Path "C:\Program Files\AudioColor") { throw "uninstaller folder left behind" }
           "install / host test / uninstall: OK"
+
+      - name: Install into another folder (/D=), update into the same folder, uninstall
+        shell: pwsh
+        run: |
+          $setup = "dist\UTILITYZER-$env:VERSION-Windows-Setup.exe"
+          $dir = "C:\MyPlugins\VST3"
+          Start-Process -FilePath $setup -ArgumentList "/S", "/D=$dir" -Wait
+          if (-not (Test-Path "$dir\UTILITYZER.vst3\Contents\x86_64-win\UTILITYZER.vst3")) { throw "not installed in $dir" }
+          Start-Process -FilePath $setup -ArgumentList "/S" -Wait   # an update: no folder given
+          if (-not (Test-Path "$dir\UTILITYZER.vst3")) { throw "the update left $dir" }
+          if (Test-Path "$env:CommonProgramFiles\VST3\UTILITYZER.vst3") { throw "the update went to the default folder" }
+          Start-Process -FilePath "C:\Program Files\AudioColor\UTILITYZER\Uninstall UTILITYZER.exe" -ArgumentList "/S" -Wait
+          Start-Sleep -Seconds 5
+          if (Test-Path "$dir\UTILITYZER.vst3") { throw "still installed after uninstall" }
+          "custom folder / update / uninstall: OK"
 
   macos:
     runs-on: macos-latest
@@ -266,6 +297,20 @@ jobs:
           cp LICENSE dist/docs/LICENSE.txt
           sh packaging/macos/build_pkg.sh build/UTILITYZER_artefacts/Release/VST3/UTILITYZER.vst3 "$VERSION" dist dist/docs
           lipo -info "build/UTILITYZER_artefacts/Release/VST3/UTILITYZER.vst3/Contents/MacOS/UTILITYZER"
+
+      - name: Install the package as a user would, host test on the installed plug-in, remove it
+        run: |
+          # (the build folder holds a bundle with the same identifier: the Installer must not "update" that one)
+          sudo installer -pkg "dist/UTILITYZER-$VERSION-macOS.pkg" -target /
+          bundle=/Library/Audio/Plug-Ins/VST3/UTILITYZER.vst3
+          test -f "$bundle/Contents/MacOS/UTILITYZER" || { echo "::error::not installed in $bundle"; exit 1; }
+          if [ -e "$HOME/Library/Audio/Plug-Ins/VST3/UTILITYZER.vst3" ]; then echo "::error::installed for the user instead"; exit 1; fi
+          pkgutil --pkg-info com.audiocolor.utilityzer.vst3
+          pkgutil --files com.audiocolor.utilityzer.vst3 | head -3
+          codesign --verify --deep --strict "$bundle"
+          ./build/AudioColorHostTest_artefacts/Release/AudioColorHostTest "$bundle"
+          sudo rm -rf "$bundle"
+          sudo pkgutil --forget com.audiocolor.utilityzer.vst3
 
       - uses: actions/upload-artifact@v4
         with:

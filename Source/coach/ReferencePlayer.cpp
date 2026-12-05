@@ -1,4 +1,5 @@
 #include "ReferencePlayer.h"
+#include "AudioLimits.h"
 #include "../dsp/LoudnessMeter.h"
 
 namespace coach
@@ -45,9 +46,9 @@ public:
         }
         const double rate = reader->sampleRate;
         const auto length = reader->lengthInSamples;
-        if (rate < 8000.0 || length <= 0)
+        if (const auto problem = AudioLimits::problemWith (*reader); problem.isNotEmpty())
         {
-            setStatus ("Unsupported file: " + file.getFileName());
+            setStatus ("Can't use " + file.getFileName() + ": " + problem);
             owner.loading.store (false);
             return;
         }

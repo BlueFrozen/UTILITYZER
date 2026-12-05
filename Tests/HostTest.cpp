@@ -364,6 +364,66 @@ int main (int argc, char** argv)
             check (quiet < 2.5 * loud + 0.05, juce::String::formatted ("Silence after loud audio costs no more (no denormals): %.3f ms per block "
                                                                       "in silence, %.3f ms with audio", quiet, loud));
         }
+
+        // a broken plug-in earlier in the chain sends one block with NaN, infinity and a huge value:
+        // once good audio returns, every feature must give good audio again (an IIR filter holding a
+        // NaN would stay silent or NaN until the transport restarts)
+        {
+            struct Case { const char* label; std::vector<std::pair<const char*, float>> params; };
+            const std::vector<Case> cases {
+                { "nothing engaged", {} },
+                { "gain +12 dB", { { "Gain", 0.75f } } },
+                { "phase rotation", { { "Phase Rotation", 0.25f } } },
+                { "DC filter", { { "DC Filter", 1.0f } } },
+                { "DC offset", { { "DC Offset", 0.9f } } },
+                { "width bands", { { "Width Band 1", 0.2f }, { "Width Band 4", 0.8f } } },
+                { "width band solo", { { "Width Band 2 Solo", 1.0f } } },
+                { "analyzer band solo", { { "Band 2 Solo", 1.0f } } },
+                { "bass listen", { { "Bass Listen", 1.0f } } },
+                { "listen side", { { "Listen", 1.0f } } },
+                { "SRC preview", { { "SRC Preview", 1.0f } } },
+                { "SRC stepped 8 kHz", { { "SRC Preview", 1.0f }, { "SRC Converter", 1.0f }, { "SRC Rate", 0.738760f } } },
+                { "bit depth + dither", { { "Bit Depth Preview", 1.0f } } },
+                { "bit depth, optimized dither", { { "Bit Depth Preview", 1.0f }, { "Dither Shape", 4.0f / 6.0f } } },
+                { "unity gain", { { "Unity Gain", 1.0f }, { "Input Gain", 0.75f } } },
+                { "delta: phase", { { "Phase Rotation", 0.25f }, { "Delta", 3.0f / 7.0f } } },
+                { "delta: bit depth", { { "Bit Depth Preview", 1.0f }, { "Delta", 1.0f } } },
+            };
+            const std::pair<const char*, float> neutral[] = {
+                { "Gain", 0.5f }, { "Phase Rotation", 0.0f }, { "DC Filter", 0.0f }, { "DC Offset", 0.5f }, { "Width Band 1", 0.5f },
+                { "Width Band 4", 0.5f }, { "Width Band 2 Solo", 0.0f }, { "Band 2 Solo", 0.0f }, { "Bass Listen", 0.0f }, { "Listen", 0.0f },
+                { "SRC Preview", 0.0f }, { "SRC Converter", 0.0f }, { "SRC Rate", 0.879079f }, { "Bit Depth Preview", 0.0f },
+                { "Dither Shape", 0.0f }, { "Unity Gain", 0.0f }, { "Input Gain", 0.5f }, { "Delta", 0.0f } };
+            juce::StringArray stuck;
+            for (auto& c : cases)
+            {
+                for (auto [name, value] : c.params)
+                    setParam (*plugin, name, value);
+                run (*plugin, 48000.0, { 512 }, 40, false);
+                juce::AudioBuffer<float> bad (2, 512);
+                Signal sig;
+                sig.fill (bad, 48000.0);
+                bad.setSample (0, 100, std::numeric_limits<float>::quiet_NaN());
+                bad.setSample (1, 200, std::numeric_limits<float>::infinity());
+                bad.setSample (0, 300, -std::numeric_limits<float>::infinity());
+                bad.setSample (1, 400, 1.0e30f);
+                plugin->processBlock (bad, midi);
+                run (*plugin, 48000.0, { 512 }, 94, false);                       // 1 s to settle
+                auto [ex, fin] = run (*plugin, 48000.0, { 512, 100 }, 40, false); // then all good
+                juce::ignoreUnused (ex);
+                if (! fin)
+                    stuck.add (c.label);
+                for (auto [name, value] : neutral)
+                    setParam (*plugin, name, value);
+                run (*plugin, 48000.0, { 512 }, 30, false);
+            }
+            plugin->prepareToPlay (48000.0, 512); // (a fresh start for the tests below either way)
+            auto [exactAfter, finiteAfter] = run (*plugin, 48000.0, { 512, 3 }, 10);
+            check (stuck.isEmpty() && exactAfter && finiteAfter,
+                   "One block of NaN / infinity / 1e30 from upstream: good audio again within a second ("
+                       + juce::String ((int) cases.size()) + " feature states)"
+                       + (stuck.isEmpty() ? juce::String() : "; stuck with: " + stuck.joinIntoString (", ")));
+        }
         plugin->releaseResources();
     }
 

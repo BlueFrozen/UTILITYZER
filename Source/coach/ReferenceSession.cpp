@@ -1,4 +1,5 @@
 #include "ReferenceSession.h"
+#include "AudioLimits.h"
 #include <juce_data_structures/juce_data_structures.h>
 
 #if JUCE_WINDOWS
@@ -695,10 +696,9 @@ void ReferenceSession::fileLoop (Worker& w, const juce::File& file)
 
     const double fs = reader->sampleRate;
     const juce::int64 length = reader->lengthInSamples;
-    const int channels = (int) reader->numChannels;
-    if (fs <= 0.0 || length <= 0 || channels < 1)
+    if (const auto problem = AudioLimits::problemWith (*reader); problem.isNotEmpty())
     {
-        fail (file.getFileName() + " has no audio");
+        fail ("Can't use " + file.getFileName() + ": " + problem);
         return;
     }
 
@@ -742,9 +742,9 @@ bool ReferenceSession::analyseReader (Worker& w, juce::AudioFormatReader& reader
     const double fs = reader.sampleRate;
     const juce::int64 length = reader.lengthInSamples;
     const int channels = (int) reader.numChannels;
-    if (fs <= 0.0 || length <= 0 || channels < 1)
+    if (const auto problem = AudioLimits::problemWith (reader); problem.isNotEmpty())
     {
-        fail (what + " has no audio");
+        fail ("Can't use " + what + ": " + problem);
         return false;
     }
     analyzer.prepare (fs);

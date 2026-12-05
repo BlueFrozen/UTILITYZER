@@ -22,6 +22,7 @@
 #include "coach/RoomTips.h"
 #include "coach/ReferencePlayer.h"
 #include "system/SystemSecurity.h"
+#include "coach/AudioLimits.h"
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <complex>
 
@@ -29,7 +30,50 @@
 #include <thread>
 #include <atomic>
 #include <cstdlib>
+#include <cstring>
 #include <vector>
+
+/** A 0.25 s, 16 kHz, 16 kbit/s MP3 tone (ffmpeg / LAME, with its ID3 and Xing headers): the MP3 seed
+    of the damaged-file tests (JUCE can read MP3 but not write it). */
+static const unsigned char mp3Seed[] = {
+    0x49, 0x44, 0x33, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x23, 0x54, 0x53, 0x53, 0x45, 0x00, 0x00, 0x00, 0x0f, 0x00, 0x00, 0x03, 0x4c, 0x61, 0x76,
+    0x66, 0x36, 0x30, 0x2e, 0x31, 0x36, 0x2e, 0x31, 0x30, 0x30, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xff, 0xf3, 0x58,
+    0xc0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x49, 0x6e, 0x66, 0x6f, 0x00, 0x00, 0x00, 0x0f, 0x00, 0x00, 0x00, 0x09, 0x00, 0x00,
+    0x03, 0x3c, 0x00, 0x4d, 0x4d, 0x4d, 0x4d, 0x4d, 0x4d, 0x4d, 0x4d, 0x4d, 0x4d, 0x4d, 0x64, 0x64, 0x64, 0x64, 0x64, 0x64, 0x64, 0x64, 0x64, 0x64,
+    0x64, 0x7a, 0x7a, 0x7a, 0x7a, 0x7a, 0x7a, 0x7a, 0x7a, 0x7a, 0x7a, 0x7a, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0xa6,
+    0xa6, 0xa6, 0xa6, 0xa6, 0xa6, 0xa6, 0xa6, 0xa6, 0xa6, 0xa6, 0xbd, 0xbd, 0xbd, 0xbd, 0xbd, 0xbd, 0xbd, 0xbd, 0xbd, 0xbd, 0xbd, 0xd3, 0xd3, 0xd3,
+    0xd3, 0xd3, 0xd3, 0xd3, 0xd3, 0xd3, 0xd3, 0xd3, 0xe9, 0xe9, 0xe9, 0xe9, 0xe9, 0xe9, 0xe9, 0xe9, 0xe9, 0xe9, 0xe9, 0xff, 0xff, 0xff, 0xff, 0xff,
+    0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x00, 0x00, 0x00, 0x00, 0x4c, 0x61, 0x76, 0x63, 0x36, 0x30, 0x2e, 0x33, 0x31, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x24, 0x02, 0x60, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x03, 0x3c, 0x2e, 0x4a, 0x26, 0x5c, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xff, 0xf3, 0x28, 0xc4, 0x00, 0x0c, 0xd0, 0x5e, 0x90, 0x5f, 0x49, 0x18, 0x02, 0x05, 0x80,
+    0x02, 0x48, 0x00, 0x9c, 0xe7, 0x39, 0xce, 0x73, 0x9c, 0x10, 0x20, 0x62, 0xc5, 0x60, 0x98, 0x26, 0x1b, 0x14, 0x0a, 0x09, 0x10, 0x30, 0x08, 0x1c,
+    0x07, 0xc1, 0xf0, 0x7c, 0xfe, 0x50, 0xe7, 0xff, 0xff, 0xff, 0x94, 0xd4, 0x09, 0x9f, 0xc9, 0x82, 0x1a, 0x80, 0x67, 0xf4, 0x82, 0x1c, 0xbb, 0xfb,
+    0xba, 0x55, 0x74, 0x98, 0x77, 0xff, 0xfa, 0x27, 0x32, 0xff, 0xf3, 0x28, 0xc4, 0x07, 0x0d, 0xe8, 0xb2, 0x80, 0x01, 0x9b, 0x78, 0x00, 0x1f, 0x82,
+    0xfe, 0x32, 0x60, 0x43, 0xa6, 0xc0, 0x90, 0x16, 0x20, 0x36, 0x43, 0x90, 0xa8, 0x41, 0xc9, 0x85, 0x80, 0xf6, 0x1c, 0xa4, 0xe4, 0x24, 0xa9, 0x7d,
+    0x00, 0xf0, 0xaa, 0xec, 0x4a, 0xe5, 0x74, 0x1f, 0xff, 0xff, 0xf7, 0xaf, 0x6d, 0x68, 0x5f, 0x05, 0x42, 0x40, 0xd7, 0xe2, 0x53, 0xa0, 0xd2, 0xff,
+    0xff, 0xfb, 0x91, 0xa7, 0x0a, 0x6e, 0x40, 0x05, 0x00, 0xff, 0xf3, 0x28, 0xc4, 0x0a, 0x0e, 0x88, 0x72, 0x24, 0x01, 0xde, 0x10, 0x00, 0x03, 0x00,
+    0xb0, 0x30, 0x30, 0x41, 0x00, 0x23, 0x04, 0x00, 0x6f, 0x30, 0xce, 0x22, 0xd3, 0x59, 0x21, 0xc0, 0x39, 0x1b, 0x25, 0x23, 0x19, 0x31, 0xaa, 0x31,
+    0x0c, 0x0c, 0xb3, 0x0a, 0xa1, 0x4f, 0x0a, 0x84, 0x59, 0x81, 0xc0, 0x04, 0x97, 0xc5, 0xb1, 0x3a, 0xd4, 0xd3, 0x22, 0x8e, 0xff, 0xf4, 0x55, 0xff,
+    0xff, 0xfd, 0x52, 0xbb, 0xcb, 0xb4, 0xbf, 0xa1, 0x50, 0xff, 0xf3, 0x28, 0xc4, 0x0a, 0x0b, 0xf8, 0x6e, 0x20, 0x00, 0xe7, 0xb6, 0x81, 0x20, 0x30,
+    0x26, 0x60, 0x31, 0x71, 0x85, 0x8d, 0xe6, 0x59, 0xb7, 0x19, 0x35, 0x79, 0x41, 0xaa, 0x08, 0xf3, 0x18, 0x23, 0x02, 0xe9, 0x8e, 0x82, 0x1c, 0x35,
+    0x99, 0x95, 0x9a, 0x82, 0x91, 0x91, 0x15, 0xa7, 0x45, 0x67, 0xaf, 0x52, 0xff, 0xff, 0xfc, 0xe3, 0x0e, 0x3b, 0x7a, 0xaa, 0x22, 0x00, 0x51, 0x81,
+    0xc4, 0x26, 0x1c, 0x24, 0x19, 0x15, 0x3a, 0x6a, 0xce, 0xff, 0xf3, 0x28, 0xc4, 0x15, 0x10, 0xf0, 0x72, 0x18, 0x00, 0xe7, 0xf8, 0x80, 0xe1, 0x87,
+    0x72, 0x97, 0x31, 0x8f, 0xe0, 0x14, 0x21, 0x81, 0xde, 0x06, 0x99, 0x9e, 0x4f, 0xa6, 0xc2, 0x94, 0x19, 0x0c, 0xa4, 0x63, 0x10, 0x08, 0x90, 0x01,
+    0x93, 0xbf, 0x11, 0x79, 0x65, 0x21, 0xf7, 0xff, 0xe9, 0xff, 0xee, 0xe9, 0x5f, 0xff, 0xfd, 0xdf, 0xd5, 0xff, 0xff, 0xd7, 0xaa, 0xff, 0xff, 0xfb,
+    0xb0, 0x63, 0x55, 0x64, 0x48, 0xe4, 0x44, 0x11, 0x1a, 0xff, 0xf3, 0x28, 0xc4, 0x0c, 0x0f, 0x10, 0x72, 0x18, 0x00, 0xe7, 0xb8, 0x80, 0x1b, 0x84,
+    0x1c, 0x0c, 0xea, 0x03, 0x38, 0xc0, 0x68, 0xd8, 0x3c, 0x2e, 0x0f, 0x38, 0x81, 0x28, 0xc5, 0x14, 0x1b, 0xcc, 0xa6, 0x99, 0x30, 0xb7, 0x98, 0x2a,
+    0x9e, 0x20, 0x0c, 0xa4, 0xf3, 0x45, 0x82, 0xa6, 0xea, 0x58, 0x35, 0xff, 0xd1, 0xfe, 0xef, 0xd3, 0xff, 0xff, 0xff, 0xff, 0xff, 0xfa, 0xea, 0xff,
+    0xff, 0xfe, 0x4a, 0xdd, 0xb8, 0x79, 0x95, 0x16, 0xc0, 0xff, 0xf3, 0x28, 0xc4, 0x0a, 0x0d, 0xc0, 0x72, 0x30, 0x01, 0x5e, 0x08, 0x01, 0xc0, 0x20,
+    0x03, 0x02, 0xa0, 0x72, 0x60, 0xc2, 0x11, 0xe6, 0x22, 0x23, 0xbe, 0x64, 0x3f, 0x06, 0x26, 0x91, 0x81, 0x18, 0x61, 0x3c, 0x0b, 0x06, 0x04, 0x80,
+    0x98, 0x60, 0x40, 0x13, 0xc6, 0x01, 0xc0, 0x54, 0x60, 0x64, 0x02, 0x85, 0xac, 0x73, 0x1f, 0xf8, 0xdd, 0xb1, 0x8f, 0xc4, 0x80, 0x7f, 0xff, 0xd6,
+    0x11, 0x74, 0x7c, 0x35, 0xf0, 0x5c, 0x50, 0xba, 0x81, 0xff, 0xf3, 0x28, 0xc4, 0x0e, 0x10, 0x40, 0xd6, 0x80, 0x29, 0x9b, 0x90, 0x00, 0x61, 0x13,
+    0x88, 0x14, 0x11, 0x14, 0x1a, 0x01, 0xf9, 0x81, 0x16, 0x1b, 0xd8, 0x00, 0x0f, 0x91, 0xa2, 0xe1, 0x67, 0x45, 0x4d, 0x80, 0xb5, 0x06, 0xfe, 0x6f,
+    0xfe, 0x32, 0xe3, 0x36, 0x6e, 0x4d, 0xff, 0xe4, 0x5c, 0xdc, 0xcc, 0xbe, 0x7f, 0xeb, 0x0f, 0x89, 0xdf, 0xfc, 0x3e, 0x5d, 0xff, 0xf0, 0xf9, 0x77,
+    0x93, 0x09, 0xa5, 0xd8, 0x7f, 0x52, 0x59, 0x10, 0xa8, 0xff, 0xf3, 0x28, 0xc4, 0x08, 0x0d, 0x40, 0x76, 0x88, 0x59, 0xc9, 0x18, 0x01, 0x54, 0x2a,
+    0x43, 0x84, 0x41, 0x60, 0x48, 0x34, 0xf1, 0x08, 0x22, 0x4d, 0xb1, 0x8c, 0x63, 0x14, 0x28, 0x40, 0x99, 0xf1, 0x41, 0x41, 0x9f, 0xf1, 0x41, 0x4e,
+    0xfe, 0x82, 0x83, 0x1d, 0xf1, 0x41, 0x42, 0xbf, 0xc1, 0x41, 0x86, 0xff, 0x41, 0x42, 0xbf, 0xf1, 0x25, 0xff, 0xfd, 0x4c, 0x41, 0x4d, 0x45, 0x33,
+    0x2e, 0x31, 0x30, 0x30, 0xaa, 0xaa, 0xaa, 0xaa, 0xaa,
+};
 
 static int failures = 0, passes = 0;
 
@@ -2102,6 +2146,313 @@ int main (int argc, char** argv)
         std::printf ("      status: %s\n", status.toRawUTF8());
         check (ok, "A/B: a 7-minute 96 kHz file is refused with its real limit (6.9 minutes at 96 kHz)", ok ? 1 : 0, 1, 0);
         f.deleteFile();
+    }
+
+    {
+        // ---- the reference library file can't be read (a hand edit broke the XML): adding a song must
+        //      not wipe the songs in it - the unreadable file is kept beside the new library ----
+        const auto dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("ac_lib_test");
+        dir.deleteRecursively();
+        dir.createDirectory();
+        const auto libFile = dir.getChildFile ("References.xml");
+        const juce::String broken = "<?xml version=\"1.0\"?>\n<AudioColorReferences version=\"2\">\n"
+                                    "  <Reference id=\"a1\" name=\"My Favourite & Best\" tag=\"Trap\"/>\n"; // & unescaped, no end tag
+        libFile.replaceWithData (broken.toRawUTF8(), broken.getNumBytesAsUTF8());
+        coach::ReferenceLibrary::fileOverride() = libFile;
+        coach::ReferenceLibrary lib;
+        lib.load();
+        const bool loadedNothing = lib.getAll().empty();
+        coach::Reference r;
+        r.name = "New Song";
+        r.tag = "Trap";
+        lib.add (r);
+        const bool saved = lib.save();
+        auto kept = dir.findChildFiles (juce::File::findFiles, false, "References (unreadable*.xml");
+        const bool backupOk = kept.size() == 1 && kept[0].loadFileAsString() == broken;
+        coach::ReferenceLibrary again;
+        again.load();
+        const bool newOk = again.getAll().size() == 1 && again.getAll()[0].name == "New Song";
+        coach::ReferenceLibrary::fileOverride() = juce::File();
+        dir.deleteRecursively();
+        if (! (loadedNothing && saved && backupOk && newOk))
+            std::printf ("      loaded nothing %d, saved %d, backup %d (%d files), new library %d\n", (int) loadedNothing, (int) saved,
+                         (int) backupOk, kept.size(), (int) newOk);
+        check (loadedNothing && saved && backupOk && newOk, "Library: an unreadable References.xml is kept beside the new one, not overwritten",
+               (loadedNothing && saved && backupOk && newOk) ? 1 : 0, 1, 0);
+    }
+
+    {
+        // ---- a damaged header can claim any sample rate (WAV stores it as a 32-bit number): analysis
+        //      and A/B must refuse it at once - not size their meters by it (2 GHz asked for gigabytes
+        //      of memory) or design filters above Nyquist (1 Hz gave NaN results) ----
+        auto wavWithRate = [] (const juce::File& file, juce::uint32 rate)
+        {
+            juce::MemoryOutputStream h;
+            const juce::uint32 frames = 48000, bytes = frames * 4u;
+            h.write ("RIFF", 4); h.writeInt ((int) (36 + bytes)); h.write ("WAVEfmt ", 8);
+            h.writeInt (16); h.writeShort (1); h.writeShort (2); h.writeInt ((int) rate); h.writeInt ((int) (rate * 4u));
+            h.writeShort (4); h.writeShort (16); h.write ("data", 4); h.writeInt ((int) bytes);
+            juce::Random rng (5);
+            for (juce::uint32 i = 0; i < frames * 2; ++i)
+                h.writeShort ((short) (rng.nextInt (4000) - 2000));
+            file.replaceWithData (h.getData(), h.getDataSize());
+        };
+        const auto f = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("ac_bad_rate.wav");
+        bool allRefused = true;
+        double slowest = 0.0;
+        for (juce::uint32 rate : { 2000000000u, 3000000u, 800000u, 7999u, 1u })
+        {
+            wavWithRate (f, rate);
+            const double t0 = juce::Time::getMillisecondCounterHiRes();
+            coach::ReferenceSession session;
+            session.startFile (f);
+            for (int i = 0; i < 500 && session.isBusy(); ++i)
+                juce::Thread::sleep (10);
+            const bool sessionRefused = session.getPhase() == coach::ReferenceSession::Phase::failed
+                                        && session.getStatus().contains ("sample rate");
+            coach::ReferencePlayer player;
+            player.prepare (48000.0);
+            player.load (f);
+            for (int i = 0; i < 500 && player.isLoading(); ++i)
+                juce::Thread::sleep (10);
+            const bool playerRefused = ! player.hasTrack() && player.getStatus().contains ("sample rate");
+            slowest = std::max (slowest, juce::Time::getMillisecondCounterHiRes() - t0);
+            if (! (sessionRefused && playerRefused))
+                std::printf ("      %u Hz: analysis '%s', A/B '%s'\n", rate, session.getStatus().toRawUTF8(), player.getStatus().toRawUTF8());
+            allRefused = allRefused && sessionRefused && playerRefused;
+        }
+        bool edgesOk = true; // the rates that do exist: 8 kHz and 768 kHz files are fine
+        for (juce::uint32 rate : { 8000u, 768000u })
+        {
+            wavWithRate (f, rate);
+            coach::ReferenceSession session;
+            session.startFile (f);
+            for (int i = 0; i < 1000 && session.isBusy(); ++i)
+                juce::Thread::sleep (10);
+            const bool fine = session.getPhase() == coach::ReferenceSession::Phase::finished;
+            if (! fine)
+                std::printf ("      %u Hz: '%s'\n", rate, session.getStatus().toRawUTF8());
+            edgesOk = edgesOk && fine;
+        }
+        f.deleteFile();
+        check (allRefused, "Files: impossible sample rates (1 Hz ... 2 GHz) refused by analysis and A/B", allRefused ? 1 : 0, 1, 0);
+        check (slowest < 2000.0, "Files: ... at once, nothing sized by them (ms, slowest)", slowest, 0, 2000);
+        check (edgesOk, "Files: 8 kHz and 768 kHz files still analyse", edgesOk ? 1 : 0, 1, 0);
+    }
+
+    {
+        // ---- headers that crash or hang JUCE's readers when audio is read: an AIFF frame of 4 bits
+        //      (0 bytes: a division by zero) and a WAV with 4000 channels (8000-byte frames: JUCE reads
+        //      5760-byte pieces, so it never advances). Analysis and A/B must refuse both before
+        //      reading - a crash or an endless loop there takes the DAW with it ----
+        const auto dir = juce::File::getSpecialLocation (juce::File::tempDirectory);
+        const auto aiff = dir.getChildFile ("ac_4bit.aiff"), wav = dir.getChildFile ("ac_4000ch.wav");
+        {
+            // (the sound data chunk before the format chunk, as AIFF allows: JUCE then keeps the
+            //  frame count of the header with frames of 0 bytes)
+            juce::MemoryOutputStream h;
+            h.write ("FORM", 4); h.writeIntBigEndian (4 + 16 + 1000 + 26); h.write ("AIFF", 4);
+            h.write ("SSND", 4); h.writeIntBigEndian (8 + 1000); h.writeIntBigEndian (0); h.writeIntBigEndian (0);
+            for (int i = 0; i < 1000; ++i) h.writeByte ((char) (i * 7));
+            h.write ("COMM", 4); h.writeIntBigEndian (18); h.writeShortBigEndian (1); h.writeIntBigEndian (1000);
+            h.writeShortBigEndian (4); // bits per sample
+            const juce::uint8 rate44k[10] = { 0x40, 0x0e, 0xac, 0x44, 0, 0, 0, 0, 0, 0 };
+            h.write (rate44k, 10);
+            aiff.replaceWithData (h.getData(), h.getDataSize());
+        }
+        {
+            juce::MemoryOutputStream h;
+            const int channels = 4000, frames = 20, bytes = frames * channels * 2;
+            h.write ("RIFF", 4); h.writeInt (36 + bytes); h.write ("WAVEfmt ", 8);
+            h.writeInt (16); h.writeShort (1); h.writeShort ((short) channels); h.writeInt (44100); h.writeInt (44100 * channels * 2);
+            h.writeShort ((short) (channels * 2)); h.writeShort (16); h.write ("data", 4); h.writeInt (bytes);
+            for (int i = 0; i < bytes / 2; ++i) h.writeShort ((short) i);
+            wav.replaceWithData (h.getData(), h.getDataSize());
+        }
+        bool refused = true;
+        for (auto& f : { aiff, wav })
+        {
+            {
+                // JUCE itself accepts these headers (the guard is ours)
+                juce::AudioFormatManager formats;
+                formats.registerBasicFormats();
+                std::unique_ptr<juce::AudioFormatReader> r (formats.createReaderFor (f));
+                if (r == nullptr)
+                    std::printf ("      (JUCE no longer opens %s)\n", f.getFileName().toRawUTF8());
+                // AUDIOCOLOR_SHOW_JUCE_BUG=<file extension> reads that file without the guard, to see
+                // what it prevents (a crash, or a read that never returns)
+                if (auto* show = std::getenv ("AUDIOCOLOR_SHOW_JUCE_BUG"); show != nullptr && r != nullptr
+                                                                           && f.hasFileExtension (show))
+                {
+                    std::printf ("      reading %s with JUCE alone (%d channels, %d bits, %lld frames)...\n", f.getFileName().toRawUTF8(),
+                                 (int) r->numChannels, (int) r->bitsPerSample, (long long) r->lengthInSamples);
+                    std::fflush (stdout);
+                    juce::AudioBuffer<float> b (2, 256);
+                    r->read (&b, 0, 256, 0, true, true);
+                    std::printf ("      ... it returned\n");
+                }
+            }
+            coach::ReferenceSession session;
+            session.startFile (f);
+            for (int i = 0; i < 300 && session.isBusy(); ++i)
+                juce::Thread::sleep (10);
+            coach::ReferencePlayer player;
+            player.prepare (48000.0);
+            player.load (f);
+            for (int i = 0; i < 300 && player.isLoading(); ++i)
+                juce::Thread::sleep (10);
+            const bool ok = session.getPhase() == coach::ReferenceSession::Phase::failed && ! session.isBusy()
+                            && ! player.isLoading() && ! player.hasTrack();
+            std::printf ("      %s: analysis '%s', A/B '%s'\n", f.getFileName().toRawUTF8(), session.getStatus().toRawUTF8(),
+                         player.getStatus().toRawUTF8());
+            refused = refused && ok;
+        }
+        aiff.deleteFile();
+        wav.deleteFile();
+        check (refused, "Files: an AIFF with 4-bit frames and a WAV with 4000 channels refused (JUCE would crash / loop forever)",
+               refused ? 1 : 0, 1, 0);
+    }
+
+    {
+        // ---- damaged files and downloads: corrupted WAV / AIFF / FLAC / Ogg / MP3 data through the
+        //      decoders that analysis, previews and A/B use, read the way they read. A crash here would
+        //      take the DAW down; the sanitizer build also sees memory errors.
+        //      AUDIOCOLOR_FUZZ_ROUNDS sets the rounds per format (CI default 300). ----
+        juce::AudioFormatManager formats;
+        formats.registerBasicFormats();
+        std::vector<std::pair<juce::String, juce::MemoryBlock>> seeds;
+        {
+            juce::AudioBuffer<float> tone (2, 4000);
+            for (int i = 0; i < tone.getNumSamples(); ++i)
+            {
+                const float v = 0.5f * std::sin (0.07f * (float) i) + 0.2f * std::sin (0.31f * (float) i);
+                tone.setSample (0, i, v);
+                tone.setSample (1, i, -0.8f * v);
+            }
+            auto encode = [&] (juce::AudioFormat& fmt, const char* name, int bits, int quality)
+            {
+                juce::MemoryBlock mb;
+                {
+                    auto* out = new juce::MemoryOutputStream (mb, false);
+                    std::unique_ptr<juce::AudioFormatWriter> w (fmt.createWriterFor (out, 16000.0, 2, bits, {}, quality));
+                    if (w == nullptr)
+                    {
+                        delete out;
+                        std::printf ("      (no %s writer here)\n", name);
+                        return;
+                    }
+                    w->writeFromAudioSampleBuffer (tone, 0, tone.getNumSamples());
+                }
+                seeds.emplace_back (name, mb);
+            };
+            juce::WavAudioFormat wav;
+            encode (wav, "WAV 16-bit", 16, 0);
+            encode (wav, "WAV float", 32, 0);
+            juce::AiffAudioFormat aiff;
+            encode (aiff, "AIFF 24-bit", 24, 0);
+            juce::FlacAudioFormat flac;
+            encode (flac, "FLAC", 16, 5);
+            juce::OggVorbisAudioFormat ogg;
+            encode (ogg, "Ogg Vorbis", 16, 2);
+            seeds.emplace_back ("MP3", juce::MemoryBlock (mp3Seed, sizeof (mp3Seed)));
+        }
+
+        auto decode = [&] (const juce::MemoryBlock& data) -> bool
+        {
+            std::unique_ptr<juce::AudioFormatReader> r (formats.createReaderFor (std::make_unique<juce::MemoryInputStream> (data, false)));
+            if (r == nullptr || coach::AudioLimits::problemWith (*r).isNotEmpty())
+                return false;
+            juce::AudioBuffer<float> buf (2, 4096);
+            const auto length = juce::jmin (r->lengthInSamples, (juce::int64) 100000);
+            for (juce::int64 pos = 0; pos < length; pos += 4096)
+                if (! r->read (&buf, 0, (int) juce::jmin ((juce::int64) 4096, length - pos), pos, true, r->numChannels > 1))
+                    break;
+            return true;
+        };
+
+        bool seedsDecode = seeds.size() == 6;
+        for (auto& [name, data] : seeds)
+            if (! decode (data))
+            {
+                std::printf ("      the undamaged %s doesn't decode\n", name.toRawUTF8());
+                seedsDecode = false;
+            }
+
+        int rounds = 300;
+        if (auto* env = std::getenv ("AUDIOCOLOR_FUZZ_ROUNDS"))
+            rounds = juce::jmax (1, std::atoi (env));
+        juce::Random rng (20261205);
+        int total = 0, usable = 0;
+        // a decoder stuck in an endless loop would stall this test: fail it instead, naming the case
+        std::atomic<int> fuzzProgress { 0 };
+        std::atomic<bool> fuzzDone { false };
+        juce::String fuzzCase;
+        juce::SpinLock fuzzCaseLock;
+        std::thread watchdog ([&]
+        {
+            int last = -1, still = 0;
+            while (! fuzzDone.load())
+            {
+                std::this_thread::sleep_for (std::chrono::milliseconds (250));
+                const int now = fuzzProgress.load();
+                still = now == last ? still + 1 : 0;
+                last = now;
+                if (still >= 120) // 30 s on one file
+                {
+                    const juce::SpinLock::ScopedLockType sl (fuzzCaseLock);
+                    std::printf ("FAIL  Files: a damaged file hangs the decoder (%s)\n", fuzzCase.toRawUTF8());
+                    std::fflush (stdout);
+                    std::_Exit (1);
+                }
+            }
+        });
+        for (auto& [name, seed] : seeds)
+            for (int round = 0; round < rounds; ++round)
+            {
+                {
+                    const juce::SpinLock::ScopedLockType sl (fuzzCaseLock);
+                    fuzzCase = name + ", round " + juce::String (round);
+                }
+                ++fuzzProgress;
+                juce::MemoryBlock d (seed);
+                const int edits = 1 + rng.nextInt (6);
+                for (int k = 0; k < edits && d.getSize() > 8; ++k)
+                {
+                    auto* p = static_cast<juce::uint8*> (d.getData());
+                    const int size = (int) d.getSize();
+                    const int at = rng.nextBool() ? rng.nextInt (juce::jmin (size, 160)) : rng.nextInt (size); // headers first
+                    switch (rng.nextInt (7))
+                    {
+                        case 0: p[at] ^= (juce::uint8) (1 << rng.nextInt (8)); break;
+                        case 1: p[at] = (juce::uint8) rng.nextInt (256); break;
+                        case 2: { const juce::uint8 v[] = { 0, 0xff, 0x7f, 0x80, 1 }; p[at] = v[rng.nextInt (5)]; break; }
+                        case 3:
+                            if (at + 4 <= size)
+                            {
+                                const juce::uint32 v[] = { 0, 0xffffffffu, 0x7fffffffu, 0x80000000u, 1u, 0x10000u, 0xfffffff0u };
+                                const auto x = v[rng.nextInt (7)];
+                                std::memcpy (p + at, &x, 4);
+                            }
+                            break;
+                        case 4: d.setSize ((size_t) juce::jmax (8, at), false); break; // a cut-off download
+                        case 5:
+                        {
+                            const int len = juce::jmin (size - at, 1 + rng.nextInt (64));
+                            const juce::MemoryBlock copy (p + at, (size_t) len);
+                            d.insert (copy.getData(), copy.getSize(), (size_t) rng.nextInt (size));
+                            break;
+                        }
+                        default: d.removeSection ((size_t) at, (size_t) juce::jmin (size - at - 1, 1 + rng.nextInt (32))); break;
+                    }
+                }
+                ++total;
+                usable += decode (d) ? 1 : 0;
+            }
+        fuzzDone = true;
+        watchdog.join();
+        std::printf ("      %d damaged files: %d still decodable, the rest refused\n", total, usable);
+        check (seedsDecode && total == rounds * 6, "Files: damaged WAV / AIFF / FLAC / Ogg / MP3 data decoded or refused, no crash",
+               seedsDecode ? 1 : 0, 1, 0);
     }
 
     {

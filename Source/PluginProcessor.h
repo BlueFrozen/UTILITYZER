@@ -172,6 +172,50 @@ private:
     int maxBlockSize = 512;
     std::shared_ptr<bool> aliveToken = std::make_shared<bool> (true);
 
+    /** What getStateInformation saves of uiState. The window changes uiState on the message thread,
+        but hosts also save on other threads (autosave, undo history, duplicating a track) - reading
+        uiState there raced with the window - and a state loaded on another thread reaches uiState
+        only later, through the message thread (saving in between gave the old UI settings). So the
+        state is saved from this copy: replaced whole whenever uiState changes or a state is loaded,
+        never edited, swapped under a lock. */
+    struct UiStateCopy : private juce::ValueTree::Listener
+    {
+        explicit UiStateCopy (juce::ValueTree& source) : tree (source)
+        {
+            tree.addListener (this);
+            store (tree);
+        }
+        ~UiStateCopy() override { tree.removeListener (this); }
+
+        void store (const juce::ValueTree& from)
+        {
+            auto copy = from.createCopy();
+            {
+                const juce::SpinLock::ScopedLockType sl (lock);
+                std::swap (latest, copy);
+            }
+            // (the previous copy is released here, outside the lock)
+        }
+        /** Any thread. Don't edit the tree you get: copy it. */
+        juce::ValueTree get() const
+        {
+            const juce::SpinLock::ScopedLockType sl (lock);
+            return latest;
+        }
+
+    private:
+        void valueTreePropertyChanged (juce::ValueTree&, const juce::Identifier&) override { store (tree); }
+        void valueTreeChildAdded (juce::ValueTree&, juce::ValueTree&) override             { store (tree); }
+        void valueTreeChildRemoved (juce::ValueTree&, juce::ValueTree&, int) override      { store (tree); }
+        void valueTreeChildOrderChanged (juce::ValueTree&, int, int) override              { store (tree); }
+        void valueTreeRedirected (juce::ValueTree&) override                               { store (tree); }
+
+        juce::ValueTree& tree;
+        juce::ValueTree latest;
+        mutable juce::SpinLock lock;
+    };
+    UiStateCopy uiStateCopy { uiState };
+
     /** UNITY GAIN: the input and output gain knobs counter-move, input + output = 0 dB. Switching it
         on sets the output to minus the input; turning either knob then turns the other the opposite
         way - with the window closed and under automation too - and the host sees the gestures on both.

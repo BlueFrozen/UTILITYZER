@@ -133,6 +133,11 @@ public:
 
         const auto file = libraryFile();
         file.getParentDirectory().createDirectory();
+        // A library that can't be read (edited by hand, a disk error) loads as empty: saving would
+        // replace every song in it with the one just added. Keep it beside the new one instead.
+        if (file.existsAsFile() && file.getSize() > 0 && juce::XmlDocument::parse (file) == nullptr)
+            file.copyFileTo (file.getSiblingFile ("References (unreadable, "
+                                                 + juce::Time::getCurrentTime().formatted ("%Y-%m-%d %H.%M.%S") + ").xml"));
         if (auto xml = tree.createXml())
             return xml->writeTo (file);
         return false;

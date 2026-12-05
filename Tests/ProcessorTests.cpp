@@ -1,6 +1,7 @@
 // Processor-level checks: the real AudioColorProcessor, fed known signals, output compared with
 // what the feature must produce. Run with: AudioColorSnapshot --processor-tests
 #include "PluginProcessor.h"
+#include "gui/UIState.h"
 #include <atomic>
 #include <limits>
 #include <thread>
@@ -473,6 +474,113 @@ void gainLinkThreads()
     delete rig;
 }
 
+/** Hosts load and save on other threads too (autosave, undo history, duplicating a track). The UI
+    settings saved with a session live in a tree the window changes on the message thread. */
+void stateOffMessageThread()
+{
+    auto uiOf = [] (const juce::MemoryBlock& m)
+    {
+        if (auto xml = juce::AudioProcessor::getXmlFromBinary (m.getData(), (int) m.getSize()))
+            return juce::ValueTree::fromXml (*xml).getChildWithName ("UI");
+        return juce::ValueTree();
+    };
+
+    // a plain save and reload (on the message thread, as most hosts do): every UI setting comes back.
+    // (XML hands the values back as text - "14" - and the range check took text for garbage: the
+    // FFT size, tilt, scope, LUFS target, pages and Bass Room settings all reset on every reload)
+    {
+        Rig a, b;
+        const std::pair<juce::Identifier, juce::var> settings[] = {
+            { ui::viewMode, 2 }, { ui::fftOrder, 14 }, { ui::tilt, 4 }, { ui::response, 900.0 }, { ui::rangeDb, 120 },
+            { ui::peakHold, false }, { ui::scopeWindowMs, 250.0 }, { ui::scopeRefreshHz, 60.0 }, { ui::scopeTrigger, false },
+            { ui::scopeZoom, 4.0 }, { ui::lufsTarget, 3 }, { ui::coachMode, 2 }, { ui::coachTab, 1 }, { ui::page, 1 },
+            { ui::uiScale, 1.5 }, { ui::uiScaleUser, true }, { ui::bassView, 2 }, { ui::bassGear, 1 }, { ui::abMode, 2 },
+            { ui::abCue, 12.5 }, { ui::abMatch, false }, { ui::bassFftOrder, 13 }, { ui::bassResponse, 1200.0 },
+            { ui::target, "avg:Trap" } };
+        for (auto& [id, value] : settings)
+            a.proc.uiState.setProperty (id, value, nullptr);
+        juce::MemoryBlock saved;
+        a.proc.getStateInformation (saved);
+        b.proc.setStateInformation (saved.getData(), (int) saved.getSize());
+        juce::StringArray lost;
+        for (auto& [id, value] : settings)
+        {
+            const auto now = b.proc.uiState.getProperty (id);
+            const bool same = value.isString() ? now.toString() == value.toString() : std::abs ((double) now - (double) value) < 1.0e-9;
+            if (! same)
+                lost.add (id.toString() + " " + value.toString() + " -> " + now.toString());
+        }
+        check (lost.isEmpty(), "Every UI setting survives saving and reloading the session ("
+                                   + juce::String ((int) std::size (settings)) + " settings)"
+                                   + (lost.isEmpty() ? juce::String() : "; reset: " + lost.joinIntoString (", ")));
+    }
+
+    // loaded on a loader thread, saved right away (before the message thread has run): the save must
+    // hold the UI settings just loaded, not the instance's previous ones
+    {
+        Rig a, b;
+        a.proc.uiState.setProperty (ui::bassView, 2, nullptr);
+        a.proc.uiState.setProperty (ui::fftOrder, 14, nullptr);
+        juce::MemoryBlock saved, again;
+        a.proc.getStateInformation (saved);
+        std::thread loader ([&]
+        {
+            b.proc.setStateInformation (saved.getData(), (int) saved.getSize());
+            b.proc.getStateInformation (again);
+        });
+        loader.join();
+        const auto ui = uiOf (again);
+        const bool savedRight = (int) ui.getProperty (ui::bassView, -1) == 2 && (int) ui.getProperty (ui::fftOrder, -1) == 14;
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (50); // the window's tree gets it now
+        const bool applied = (int) b.proc.uiState.getProperty (ui::bassView, -1) == 2;
+        const auto first = uiOf (saved);
+        check (savedRight && applied, juce::String ("State loaded and saved again on a loader thread: the save holds the loaded UI settings (")
+                                          + (savedRight ? "yes" : "NO - the previous ones") + "), the window gets them ("
+                                          + (applied ? "yes" : "NO") + ")"
+                                          + (savedRight && applied ? juce::String()
+                                                                   : " [bass view / FFT order: saved " + first.getProperty (ui::bassView).toString()
+                                                                         + " / " + first.getProperty (ui::fftOrder).toString() + ", saved again "
+                                                                         + ui.getProperty (ui::bassView).toString() + " / "
+                                                                         + ui.getProperty (ui::fftOrder).toString() + ", window "
+                                                                         + b.proc.uiState.getProperty (ui::bassView).toString() + "]"));
+    }
+
+    // saved on another thread while the window keeps changing UI settings (the race checker build
+    // shows the race this used to be: the save read the tree the window was writing)
+    {
+        Rig r;
+        std::atomic<bool> running { true };
+        std::atomic<int> saves { 0 }, bad { 0 };
+        std::thread saver ([&]
+        {
+            while (running.load())
+            {
+                juce::MemoryBlock m;
+                r.proc.getStateInformation (m);
+                if (! uiOf (m).isValid())
+                    ++bad;
+                ++saves;
+            }
+        });
+        int k = 0;
+        const double t0 = juce::Time::getMillisecondCounterHiRes();
+        while (juce::Time::getMillisecondCounterHiRes() - t0 < 800.0)
+        {
+            r.proc.uiState.setProperty (ui::uiScale, 1.0 + 0.001 * (k % 500), nullptr);
+            r.proc.uiState.setProperty (ui::bassView, k % 3, nullptr);
+            if (k % 40 == 0) // new properties too: the property list grows (reallocates)
+                r.proc.uiState.setProperty (juce::Identifier ("testProbe" + juce::String (k / 40 % 64)), k, nullptr);
+            if (++k % 200 == 0)
+                juce::MessageManager::getInstance()->runDispatchLoopUntil (1);
+        }
+        running.store (false);
+        saver.join();
+        check (bad.load() == 0 && saves.load() > 20,
+               "State saved on another thread " + juce::String (saves.load()) + " times while the window changed UI settings "
+                   + juce::String (k) + " times: every save complete");
+    }
+}
+
 void allOnCancels()
 {
     Rig rig (48000.0);
@@ -889,6 +997,7 @@ int run()
     messageLoopWorks();
     gainLink();
     gainLinkThreads();
+    stateOffMessageThread();
     allOnCancels();
     damagedStates();
     parameterFuzz();
