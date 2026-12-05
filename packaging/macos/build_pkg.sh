@@ -27,9 +27,12 @@ codesign --verify --deep --strict "$work/root/Library/Audio/Plug-Ins/VST3/UTILIT
 pkgbuild --analyze --root "$work/root" "$work/components.plist"
 i=0
 while /usr/libexec/PlistBuddy -c "Print :$i" "$work/components.plist" > /dev/null 2>&1; do
-    /usr/libexec/PlistBuddy -c "Set :$i:BundleIsRelocatable false" "$work/components.plist"
+    # (newer pkgbuild versions leave the key out: add it then)
+    /usr/libexec/PlistBuddy -c "Set :$i:BundleIsRelocatable false" "$work/components.plist" 2> /dev/null \
+        || /usr/libexec/PlistBuddy -c "Add :$i:BundleIsRelocatable bool false" "$work/components.plist"
     i=$((i + 1))
 done
+plutil -p "$work/components.plist"
 pkgbuild --root "$work/root" --component-plist "$work/components.plist" --identifier com.audiocolor.utilityzer.vst3 \
          --version "$version" --install-location / "$work/UTILITYZER-vst3.pkg"
 
