@@ -155,6 +155,22 @@ Function WaitUntilNotInUse
   ${EndIf}
 FunctionEnd
 
+; The same before uninstalling ($1 = the folder): don't delete half of a plug-in a DAW has loaded.
+Function un.WaitUntilNotInUse
+  retry:
+  ${If} ${FileExists} "$1\${BINARY}"
+    ClearErrors
+    FileOpen $0 "$1\${BINARY}" a
+    ${If} ${Errors}
+      MessageBox MB_ICONEXCLAMATION|MB_RETRYCANCEL "${PRODUCT} is in use: a DAW has it loaded.$\r$\n$\r$\nClose your DAW, then click Retry." /SD IDCANCEL IDRETRY retry
+      DetailPrint "${PRODUCT} is in use by a DAW: nothing was removed."
+      SetErrorLevel 32 ; ERROR_SHARING_VIOLATION
+      Abort "${PRODUCT} is in use"
+    ${EndIf}
+    FileClose $0
+  ${EndIf}
+FunctionEnd
+
 ; A copy of this plug-in (any version, either name) in 'folder', removed so the DAW sees one copy.
 !macro RemoveCopyIn folder
   ${If} "${folder}" != "$INSTDIR"
@@ -247,6 +263,7 @@ SectionEnd
 
 Section "Uninstall"
   ReadRegStr $1 HKLM "${SETTINGS}" "VST3Folder"
+  Call un.WaitUntilNotInUse
   ${If} $1 != ""
   ${AndIf} ${FileExists} "$1\${BINARY}"
     RMDir /r "$1\${BUNDLE}"
