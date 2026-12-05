@@ -10,7 +10,8 @@ to 1.5.2 below), now under its final name, for Windows, macOS and Linux.
 - **Installers:** a Windows installer that needs no administrator rights (it installs for your
   user; a system folder is possible too, with Windows' permission), a macOS package for your
   user, and a Linux archive with an install script. The Windows plug-in has the C++ runtime built
-  in, so it doesn't need the Visual C++ Redistributable.
+  in, so it doesn't need the Visual C++ Redistributable; the Linux build runs on Ubuntu 22.04 /
+  Debian 12 and newer and loads even where libcurl is missing (only the song lookups need it).
 - **Bug fixes:**
   - A session file with a value that isn't a number (damaged or hand-edited) loaded it as NaN:
     the output became NaN for good and the crossover lines vanished. Such values now load as the

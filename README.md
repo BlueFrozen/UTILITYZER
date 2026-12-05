@@ -57,10 +57,11 @@ master bus** (after your limiter if you want to judge the final master).
   then clear the download flag so your DAW can load it:
   `xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/UTILITYZER.vst3`
 
-### Linux (x86-64)
+### Linux (x86-64: Ubuntu 22.04, Linux Mint 21, Debian 12, Fedora 36 or newer)
 
 `UTILITYZER-1.0.0-Linux-x86_64.tar.gz`: unpack it and run `./install.sh` - it copies the plug-in
-into `~/.vst3` (no root). `./install.sh --uninstall` removes it.
+into `~/.vst3` (no root). `./install.sh --uninstall` removes it. Looking up reference songs
+online uses libcurl (your distribution's `curl` package); everything else works without it.
 
 ### Coming from the AudioColor pre-release builds
 
@@ -239,7 +240,8 @@ JUCE checkout: `-DAUDIOCOLOR_JUCE_DIR=/path/to/JUCE` (the patch is applied to it
 `-DAUDIOCOLOR_BUILD_TESTS=OFF` to build only the plug-in.
 
 **Continuous integration:** `.github/workflows/build.yml` builds UTILITYZER on Windows (Visual
-Studio), macOS (universal) and Linux on every push, runs every test suite below on all three plus
+Studio), macOS (universal) and Linux (inside Ubuntu 22.04, so the binary runs on older
+distributions too) on every push, runs every test suite below on all three plus
 [pluginval](https://github.com/Tracktion/pluginval) at its strictest level, and packages the
 installers. The Windows installer is made with NSIS from `packaging/windows/UTILITYZER.nsi`; the
 macOS package with `packaging/macos/build_pkg.sh`; the Linux archive with `packaging/linux/`.

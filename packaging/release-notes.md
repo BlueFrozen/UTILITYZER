@@ -6,7 +6,7 @@
 | `UTILITYZER-1.0.0-Windows.zip` | Windows, the plug-in alone: copy `UTILITYZER.vst3` into a VST3 folder |
 | `UTILITYZER-1.0.0-macOS.pkg` | macOS 10.13+ (Apple silicon and Intel): installs into `~/Library/Audio/Plug-Ins/VST3`, no administrator password |
 | `UTILITYZER-1.0.0-macOS.zip` | macOS, the plug-in alone |
-| `UTILITYZER-1.0.0-Linux-x86_64.tar.gz` | Linux: `./install.sh` copies it into `~/.vst3` |
+| `UTILITYZER-1.0.0-Linux-x86_64.tar.gz` | Linux x86-64 (Ubuntu 22.04, Mint 21, Debian 12, Fedora 36 or newer): `./install.sh` copies it into `~/.vst3` |
 | `UTILITYZER-1.0.0-source.zip` | the complete source code (GPLv3) |
 | `SHA256SUMS.txt` | checksums of all of the above |
 

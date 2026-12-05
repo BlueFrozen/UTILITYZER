@@ -25,11 +25,39 @@ namespace coach
 class ReferenceSession::NetRequest
 {
 public:
+   #if (JUCE_LINUX || JUCE_BSD) && JUCE_USE_CURL && JUCE_LOAD_CURL_SYMBOLS_LAZILY
+    /** Linux: the plug-in doesn't link libcurl (so it loads where libcurl.so.4 is missing); JUCE
+        opens it when the first request runs - and dereferences a null pointer if there is none.
+        Look for it first, with the names JUCE tries. */
+    static bool networkLibraryAvailable()
+    {
+        static const bool available = []
+        {
+            for (auto* name : { "libcurl.so", "libcurl.so.4", "libcurl.so.3", "libcurl-gnutls.so.4", "libcurl-gnutls.so.3" })
+            {
+                juce::DynamicLibrary lib;
+                if (lib.open (name) && lib.getFunction ("curl_multi_init") != nullptr
+                    && lib.getFunction ("curl_easy_setopt") != nullptr)
+                    return true;
+            }
+            return false;
+        }();
+        return available;
+    }
+   #else
+    static bool networkLibraryAvailable() { return true; }
+   #endif
+
     /** The thread that owns the request. */
     bool get (const juce::String& url, const juce::String& headers, int timeoutMs, size_t maxBytes,
               juce::MemoryBlock& out, juce::String& error)
     {
         out.reset();
+        if (! networkLibraryAvailable())
+        {
+            error = "can't go online: libcurl isn't installed (install your distribution's curl package)";
+            return false;
+        }
         // always encrypted: a link that says http:// (some catalogue entries still do) is fetched
         // over HTTPS, so nobody on the network can swap the file the decoder reads
         const auto secure = url.startsWithIgnoreCase ("http://") ? "https://" + url.substring (7) : url;

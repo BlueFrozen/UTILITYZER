@@ -64,6 +64,9 @@ endif()
 
 # Reference-song lookups (oEmbed / iTunes lookup over HTTPS): WinINet on Windows, NSURLSession on
 # macOS, libcurl on Linux when its development package is installed (otherwise lookups are skipped).
+# On Linux libcurl isn't linked: JUCE opens it when a lookup runs (JUCE_LOAD_CURL_SYMBOLS_LAZILY),
+# so the plug-in loads on systems without libcurl.so.4 (a fresh Ubuntu desktop may only have
+# libcurl-gnutls) and with any distribution's libcurl build. Only the headers are needed to build.
 set(AUDIOCOLOR_USE_CURL 0)
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     find_package(PkgConfig QUIET)
@@ -95,8 +98,7 @@ juce_add_plugin(UTILITYZER
     EDITOR_WANTS_KEYBOARD_FOCUS FALSE
     COPY_PLUGIN_AFTER_BUILD     FALSE
     VST3_CATEGORIES             Fx Analyzer
-    VST3_AUTO_MANIFEST          ${AUDIOCOLOR_VST3_MANIFEST}
-    NEEDS_CURL                  ${AUDIOCOLOR_USE_CURL})
+    VST3_AUTO_MANIFEST          ${AUDIOCOLOR_VST3_MANIFEST})
 
 set(AUDIOCOLOR_SOURCES
     Source/PluginProcessor.cpp
@@ -127,11 +129,15 @@ set(AUDIOCOLOR_SOURCES
 
 target_sources(UTILITYZER PRIVATE ${AUDIOCOLOR_SOURCES})
 target_include_directories(UTILITYZER PRIVATE Source)
+if(AUDIOCOLOR_USE_CURL)
+    target_include_directories(UTILITYZER PRIVATE ${AUDIOCOLOR_CURL_INCLUDE_DIRS})
+endif()
 
 set(AUDIOCOLOR_DEFINITIONS
     AUDIOCOLOR_VERSION="${PROJECT_VERSION}"
     JUCE_WEB_BROWSER=0
     JUCE_USE_CURL=${AUDIOCOLOR_USE_CURL}
+    JUCE_LOAD_CURL_SYMBOLS_LAZILY=1
     JUCE_USE_MP3AUDIOFORMAT=1
     JUCE_VST3_CAN_REPLACE_VST2=0
     JUCE_DISPLAY_SPLASH_SCREEN=0
@@ -181,7 +187,7 @@ endif()
 # as Windows executables too, to run the Windows code under Wine.
 # ---------------------------------------------------------------------------
 if(AUDIOCOLOR_BUILD_TESTS AND (NOT CMAKE_CROSSCOMPILING OR MINGW))
-    juce_add_console_app(AudioColorTests PRODUCT_NAME "AudioColorTests" NEEDS_CURL ${AUDIOCOLOR_USE_CURL})
+    juce_add_console_app(AudioColorTests PRODUCT_NAME "AudioColorTests")
     target_sources(AudioColorTests PRIVATE Tests/DspTests.cpp Source/coach/ReferenceSession.cpp Source/coach/GenreTaxonomy.cpp
                    Source/coach/ReferencePlayer.cpp Source/system/SystemSecurity.cpp)
     target_include_directories(AudioColorTests PRIVATE Source)
@@ -190,14 +196,14 @@ if(AUDIOCOLOR_BUILD_TESTS AND (NOT CMAKE_CROSSCOMPILING OR MINGW))
                           juce::juce_data_structures
                           PUBLIC juce::juce_recommended_config_flags)
 
-    juce_add_console_app(AudioColorHostTest PRODUCT_NAME "AudioColorHostTest" NEEDS_CURL ${AUDIOCOLOR_USE_CURL})
+    juce_add_console_app(AudioColorHostTest PRODUCT_NAME "AudioColorHostTest")
     target_sources(AudioColorHostTest PRIVATE Tests/HostTest.cpp)
     target_compile_definitions(AudioColorHostTest PRIVATE ${AUDIOCOLOR_DEFINITIONS}
         JUCE_PLUGINHOST_VST3=1 JUCE_MODAL_LOOPS_PERMITTED=1)
     target_link_libraries(AudioColorHostTest PRIVATE juce::juce_audio_processors juce::juce_gui_basics
                           PUBLIC juce::juce_recommended_config_flags)
 
-    juce_add_gui_app(AudioColorSnapshot PRODUCT_NAME "AudioColorSnapshot" NEEDS_CURL ${AUDIOCOLOR_USE_CURL})
+    juce_add_gui_app(AudioColorSnapshot PRODUCT_NAME "AudioColorSnapshot")
     target_sources(AudioColorSnapshot PRIVATE Tests/RenderSnapshot.cpp Tests/ProcessorTests.cpp ${AUDIOCOLOR_SOURCES})
     target_include_directories(AudioColorSnapshot PRIVATE Source)
     target_compile_definitions(AudioColorSnapshot PRIVATE ${AUDIOCOLOR_DEFINITIONS}
@@ -205,6 +211,11 @@ if(AUDIOCOLOR_BUILD_TESTS AND (NOT CMAKE_CROSSCOMPILING OR MINGW))
     target_link_libraries(AudioColorSnapshot PRIVATE AudioColorAssets juce::juce_audio_utils juce::juce_dsp
                           PUBLIC juce::juce_recommended_config_flags)
 
+    if(AUDIOCOLOR_USE_CURL)
+        foreach(tool AudioColorTests AudioColorHostTest AudioColorSnapshot)
+            target_include_directories(${tool} PRIVATE ${AUDIOCOLOR_CURL_INCLUDE_DIRS})
+        endforeach()
+    endif()
     if(MINGW)
         foreach(tool AudioColorTests AudioColorHostTest AudioColorSnapshot)
             target_link_options(${tool} PRIVATE -static -static-libgcc -static-libstdc++)
