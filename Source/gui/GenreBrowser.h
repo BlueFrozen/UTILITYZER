@@ -69,6 +69,7 @@ public:
     juce::Component& gridForTesting() noexcept    { return grid; }
     juce::Rectangle<int> itemArea (int index) const { return grid.areas[(size_t) index]; }
     bool fitsWithoutScrolling() const noexcept    { return grid.getHeight() <= viewport.getHeight(); }
+    int getPaintsSoFar() const noexcept           { return paintsSoFar; }
 
 private:
     //==========================================================================
@@ -160,7 +161,7 @@ private:
     Request request;
     juce::String marked; // key of the entry marked as the current choice
     std::vector<Page> pages;
-    int page = 0;
+    int page = 0, paintsSoFar = 0;
     juce::Rectangle<int> box, titleArea, headingArea, infoArea;
     juce::Image backdrop;
 

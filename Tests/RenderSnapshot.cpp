@@ -74,6 +74,15 @@ void setParam (AudioColorProcessor& p, const juce::String& id, float plainValue)
         param->setValueNotifyingHost (param->convertTo0to1 (plainValue));
 }
 
+int guiFailures = 0;
+
+/** "PASS" or "FAIL" - and a failure makes the program return 1, so the CI notices. */
+const char* verdict (bool ok)
+{
+    guiFailures += ok ? 0 : 1;
+    return ok ? "PASS" : "FAIL";
+}
+
 void writePng (juce::Component& c, const juce::File& f)
 {
     const auto img = c.createComponentSnapshot (c.getLocalBounds(), true, 1.0f);
@@ -189,8 +198,8 @@ public:
             proc.setStateInformation (mb.getData(), (int) mb.getSize());
             const float hz = proc.apvts.getRawParameterValue (ParamIDs::srcRate)->load();
             const float bits = proc.apvts.getRawParameterValue (ParamIDs::bitDepth)->load();
-            std::printf ("legacy state migrated: %s (rate %.1f Hz, %.2f bits)\n",
-                         std::abs (hz - 22050.0f) < 1.0f && std::abs (bits - 20.0f) < 0.01f ? "OK" : "FAILED", hz, bits);
+            std::printf ("%s  legacy state migrated (rate %.1f Hz, %.2f bits)\n",
+                         verdict (std::abs (hz - 22050.0f) < 1.0f && std::abs (bits - 20.0f) < 0.01f), hz, bits);
             proc.apvts.getParameter (ParamIDs::srcRate)->setValueNotifyingHost (
                 proc.apvts.getParameter (ParamIDs::srcRate)->convertTo0to1 (44100.0f));
             proc.apvts.getParameter (ParamIDs::bitDepth)->setValueNotifyingHost (
@@ -223,7 +232,7 @@ public:
                               && zoom >= 1.0 && response >= 20.0 && tilt >= 1 && tilt <= 4 && bassOrder >= 10 && bassOrder <= 14
                               && (page == 0 || page == 1);
             std::printf ("%s  session: damaged display settings brought back in range (range %d dB, FFT order %d, view %d, zoom %.1f, "
-                         "release %.0f ms, tilt id %d, bass FFT order %d, page %d)\n", sane ? "PASS" : "FAIL",
+                         "release %.0f ms, tilt id %d, bass FFT order %d, page %d)\n", verdict (sane),
                          range, order, vm, zoom, response, tilt, bassOrder, page);
             for (auto id : { ui::rangeDb, ui::fftOrder, ui::viewMode, ui::scopeZoom, ui::response, ui::tilt, ui::bassFftOrder, ui::page })
                 proc.uiState.removeProperty (id, nullptr);
@@ -249,7 +258,7 @@ public:
             };
             auto report = [&area] (bool ok, const char* what, juce::Rectangle<int> b)
             {
-                std::printf ("%s  window: %s -> %dx%d on a %dx%d screen\n", ok ? "PASS" : "FAIL", what, b.getWidth(), b.getHeight(),
+                std::printf ("%s  window: %s -> %dx%d on a %dx%d screen\n", verdict (ok), what, b.getWidth(), b.getHeight(),
                              area.getWidth(), area.getHeight());
             };
             const auto fresh = openWith (0.0, false);
@@ -279,7 +288,7 @@ public:
                 const double z = proc.uiState.getProperty (ui::uiScale);
                 const bool u = proc.uiState.getProperty (ui::uiScaleUser);
                 std::printf ("%s  window: a 300 %% zoom chosen on a big screen survives saving and reloading (%.2f, %s)\n",
-                             std::abs (z - 3.0) < 1.0e-9 && u ? "PASS" : "FAIL", z, u ? "chosen" : "not chosen");
+                             verdict (std::abs (z - 3.0) < 1.0e-9 && u), z, u ? "chosen" : "not chosen");
             }
             {
                 proc.uiState.setProperty (ui::uiScale, 0.0, nullptr);
@@ -290,7 +299,7 @@ public:
                 const bool user = (bool) proc.uiState.getProperty (ui::uiScaleUser)
                                   && std::abs ((double) proc.uiState.getProperty (ui::uiScale) - 0.9) < 0.01;
                 std::printf ("%s  window: opening doesn't count as the user's size (%s); resizing does (%s)\n",
-                             notUser && user ? "PASS" : "FAIL", notUser ? "yes" : "NO", user ? "yes" : "NO");
+                             verdict (notUser && user), notUser ? "yes" : "NO", user ? "yes" : "NO");
             }
             proc.uiState.setProperty (ui::uiScale, 0.0, nullptr);
             proc.uiState.setProperty (ui::uiScaleUser, false, nullptr);
@@ -313,12 +322,12 @@ public:
                             && (double) chosen[ui::scopeWindowMs] == 250.0 && (double) chosen[ui::scopeRefreshHz] == 60.0
                             && ScopeView::maxRefreshHz >= 240.0;
             std::printf ("%s  scope: new sessions open on 2000 ms / 240 Hz; old defaults move there, chosen values stay\n",
-                         ok ? "PASS" : "FAIL");
+                         verdict (ok));
             // the scope reads at most half the analysis history: 1.5.1's history cut the 2 s window to 1.37 s at
             // 192 kHz (1.49 s at 176.4 kHz) while the time axis still said 2000 ms
             const int available = AnalysisHub::histSize / 2 - 1, needed = 2 * 192000;
             std::printf ("%s  scope: the 2 s window fits the history at 192 kHz (%d samples available, %d needed)\n",
-                         available >= needed ? "PASS" : "FAIL", available, needed);
+                         verdict (available >= needed), available, needed);
         }
 
         std::unique_ptr<juce::AudioProcessorEditor> editorBase (proc.createEditor());
@@ -376,7 +385,7 @@ public:
                     ++missing;
                     std::printf ("help id without an entry: %s\n", id);
                 }
-            std::printf ("hover help: %d tagged controls, %d missing entries -> %s\n", tagged, missing, missing == 0 ? "OK" : "FAILED");
+            std::printf ("%s  hover help: %d tagged controls, %d missing entries\n", verdict (missing == 0), tagged, missing);
 
             auto findTagged = [&view] (const char* id)
             {
@@ -863,7 +872,7 @@ public:
             int failures = 0;
             auto expect = [&failures] (bool ok, const char* what)
             {
-                std::printf ("%s  live help: %s\n", ok ? "PASS" : "FAIL", what);
+                std::printf ("%s  live help: %s\n", verdict (ok), what);
                 failures += ok ? 0 : 1;
             };
             auto findTagged = [&view] (const char* id)
@@ -1345,7 +1354,7 @@ public:
             editor->removeFromDesktop();
         }
 
-        btests::run (outDir);
+        guiFailures += btests::run (outDir);
 
         proc.getReferencePlayer().unload();
         abWav.deleteFile();
@@ -1353,6 +1362,8 @@ public:
                      proc.getLoudness().getLoudnessRange(), proc.getTruePeakMaxDb());
 
         editorBase.reset();
+        std::printf ("interface tests: %d failure(s)\n", guiFailures);
+        setApplicationReturnValue (guiFailures == 0 ? 0 : 1);
         quit();
     }
 

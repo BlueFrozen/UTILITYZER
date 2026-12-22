@@ -150,7 +150,7 @@ void Window::Body::paint (juce::Graphics& g)
 //==============================================================================
 Window::Window()
 {
-    setOpaque (true); // covers the whole interface: nothing underneath has to repaint while it's open
+    setOpaque (true); // covers the whole interface: the view stops drawing what is under it
     setWantsKeyboardFocus (true);
     closeButton.getProperties().set ("noLed", true);
     closeButton.onClick = [this] { close(); };

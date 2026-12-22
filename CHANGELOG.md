@@ -46,6 +46,8 @@ to 1.5.2 below), now under its final name, for Windows, macOS and Linux.
   - Changing the project's sample rate with the window open let the window read the key detector's
     rate and the dither curves while they were being rebuilt on the host's thread (data races, found
     with ThreadSanitizer and a new test that clicks, drags and types at random while audio plays).
+  - The analyzers kept running behind the HOW IT WORKS window, and each of their pictures - up to
+    240 a second - drew that window again. They rest while a page covers them now.
   - Panels were drawn with a leaning left edge (a corner point was missing).
   - A session file with a value that isn't a number (damaged or hand-edited) loaded it as NaN:
     the output became NaN for good and the crossover lines vanished. Such values now load as the

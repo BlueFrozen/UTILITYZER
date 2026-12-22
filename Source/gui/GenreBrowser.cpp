@@ -59,7 +59,7 @@ juce::String rangeText (const coach::Range& r, int decimals, const juce::String&
 //==============================================================================
 GenreBrowser::GenreBrowser()
 {
-    setOpaque (true); // paints a frosted copy of the window: nothing underneath has to repaint while it's open
+    setOpaque (true); // (paints a frosted copy of the window; the view stops drawing what is under it)
     setWantsKeyboardFocus (true);
 
     search.setColour (juce::TextEditor::backgroundColourId, theme::bg);
@@ -572,6 +572,7 @@ void GenreBrowser::layOutTabs()
 
 void GenreBrowser::paint (juce::Graphics& g)
 {
+    ++paintsSoFar;
     theme::paintFrosted (g, getLocalBounds().toFloat(), backdrop);
     const auto card = box.toFloat();
     theme::cardShadow (g, card);

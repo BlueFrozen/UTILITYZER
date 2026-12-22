@@ -134,7 +134,7 @@ private:
 
     double lastTick = 0.0, lastSlow = 0.0, lastCoach = 0.0;
     int timerHz = 0, shownViewMode = -1, currentPage = analyzerPage, shownDelta = -1;
-    bool utilityLit = false, shownRef = false;
+    bool utilityLit = false, shownRef = false, covered = false;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (AudioColorView)
 };

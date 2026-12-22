@@ -276,7 +276,7 @@ void AudioColorView::updatePage()
         c->setVisible (analyzer);
     for (juce::Component* c : std::initializer_list<juce::Component*> { &utilityPanel, &widthPanel, &vectorScope, &preview, &deltaPanel })
         c->setVisible (! analyzer);
-    scope.setRunning (analyzer);
+    scope.setRunning (analyzer && ! covered);
 
     resized();
     chassis.invalidate();
@@ -374,6 +374,25 @@ void AudioColorView::tick (double now)
         updatePage();
 
     hub.update();
+
+    // A page over the whole window (the genre browser, HOW IT WORKS): nothing under it can be seen, and
+    // every repaint down there draws that page again as well, up to 240 times a second. Only what is
+    // collected on this thread goes on: the analysis (above) and the loudness history.
+    if (const bool hidden = genreBrowser.isOpen() || helpWindow.isOpen(); hidden != covered)
+    {
+        covered = hidden;
+        scope.setRunning (currentPage == analyzerPage && ! covered);
+    }
+    if (covered)
+    {
+        if (now - lastSlow >= 1.0 / 30.0)
+        {
+            loudness.refresh (juce::jlimit (0.001, 0.25, now - lastSlow), true);
+            lastSlow = now;
+        }
+        return;
+    }
+
     if (currentPage == utilityPage)
     {
         widthPanel.refresh (dt);

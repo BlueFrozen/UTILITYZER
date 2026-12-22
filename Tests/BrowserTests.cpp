@@ -284,7 +284,7 @@ int run (const juce::File& outDir)
         pump (200);
         juce::AudioBuffer<float> b (2, 512);
         juce::MidiBuffer m;
-        const auto before = scope->getPaintsSoFar();
+        const auto before = scope->getPaintsSoFar(), pageBefore = browser.getPaintsSoFar();
         for (int k = 0; k < 20; ++k)
         {
             for (int i = 0; i < 512; ++i)
@@ -293,7 +293,10 @@ int run (const juce::File& outDir)
             proc.processBlock (b, m);
             pump (20);
         }
-        expect (scope->getPaintsSoFar() <= before + 1, "the analyzers behind it don't paint while it is open (" + juce::String ((int) (scope->getPaintsSoFar() - before)) + ")");
+        const int behind = scope->getPaintsSoFar() - before, page = browser.getPaintsSoFar() - pageBefore;
+        expect (browser.isOpen() && behind <= 1 && page <= 6, // (the blinking text cursor repaints a little of it)
+                "while it is open the analyzers behind it rest (" + juce::String (behind) + " paints) and it isn't drawn again and again ("
+                    + juce::String (page) + ")");
         browser.close();
         pump (200);
         const auto closed = scope->getPaintsSoFar();

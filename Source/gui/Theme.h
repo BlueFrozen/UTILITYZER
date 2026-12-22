@@ -210,8 +210,8 @@ inline void blur (juce::Image& img, int radius)
     }
 }
 
-/** A small, blurred copy of a component (the interface behind a full-window overlay). An overlay
-    that paints it can be opaque, so nothing underneath has to repaint while it's open. */
+/** A small, blurred copy of a component: the background of a page over the whole window, which can
+    then be opaque (AudioColorView::tick stops the views under such a page). */
 inline juce::Image frostedCopy (juce::Component& c)
 {
     auto img = c.createComponentSnapshot (c.getLocalBounds(), true, 0.25f).convertedToFormat (juce::Image::ARGB);
