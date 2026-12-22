@@ -1,0 +1,29 @@
+# UTILITYZER genre library (format: see genres_01_hiphop_rap.txt)
+
+FAMILY: Classical & Soundtrack
+
+GROUP: Classical
+
+STYLE: Classical | classical | Preserve dynamics and natural tone: control only real problems (rumble, hall boom), no loudness chasing.
+Orchestral | classical | 0 0 | |
+Chamber music | classical | 0 0 | |
+Solo piano | classical | 2 0 | |
+Choral | classical | 0 0 | |
+Opera | classical | 0 0 | |
+Baroque | classical | 0 0 | |
+Minimalism | classical | 0 0 | | Steve Reich, Philip Glass
+Contemporary classical | classical | 0 0 | |
+Neoclassical (modern) | classical | 4 2 | | Ólafur Arnalds, Nils Frahm, Max Richter
+
+GROUP: Film, Games & Stage
+
+STYLE: Film, games & stage | classical
+Film score | classical | 4 3 | | Hans Zimmer, John Williams
+Trailer music | edm | -1 0 1 | Hybrid orchestra + synth hits: loud, with a huge low end on the impacts. | Two Steps from Hell, Audiomachine
+Epic music | edm | -2 0 2 | |
+Video game music | pop | -2 0 1 | |
+Chiptune | pop | 1 -2 | Sound-chip square waves are loud and bright: tame 2-5 kHz. | Anamanaguchi, Chipzel
+Musical theatre | pop | -3 -2 2 | |
+Spoken word | classical | 6 0 | |
+Children's music | pop | -2 -1 1 | |
+Meditation & sound healing | ambient | -2 0 | |

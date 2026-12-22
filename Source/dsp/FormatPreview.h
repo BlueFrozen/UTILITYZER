@@ -859,4 +859,27 @@ private:
     std::array<int, numShapes> orders {};
     std::array<std::array<double, maxOrder>, numShapes> coeffs {};
 };
+
+//==============================================================================
+/** The dither algorithms' theory at the session's sample rate, for the displays. The audio thread's own
+    BitDepthPreview redesigns its filters whenever the host changes the rate - on another thread, while
+    the window reads them - so the window keeps one of its own. */
+class DitherTheory
+{
+public:
+    const BitDepthPreview& at (double fs)
+    {
+        fs = fs > 0.0 ? fs : 48000.0;
+        if (fs != designedFor)
+        {
+            designedFor = fs;
+            model.prepare (fs);
+        }
+        return model;
+    }
+
+private:
+    BitDepthPreview model;
+    double designedFor = 0.0;
+};
 } // namespace ml

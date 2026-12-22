@@ -1,6 +1,10 @@
-FAMILY: Rock / Metal
+# UTILITYZER genre library (format: see genres_01_hiphop_rap.txt)
 
-GROUP: Rock | rock | Kick and bass guitar share 60-120 Hz: decide which one owns the very bottom and high-pass the other a little.
+FAMILY: Rock & Metal
+
+GROUP: Rock
+
+STYLE: Rock | rock | Kick and bass guitar share 60-120 Hz: decide which one owns the very bottom and high-pass the other a little.
 Rock | =Rock / Metal | | | Led Zeppelin, Foo Fighters, Queens of the Stone Age
 Classic rock | rock | -2 0 1 | | The Rolling Stones, Led Zeppelin, The Who
 Hard rock | rock | 0 0 | | AC/DC, Guns N' Roses
@@ -41,8 +45,9 @@ J-rock | rock | 0 0 | |
 Visual kei | rock | 0 0 | |
 Latin rock | rock | 0 0 | | Soda Stereo, Maná
 
+GROUP: Metal
 
-GROUP: Metal | metal | Kick, bass guitar and down-tuned guitars crowd 60-250 Hz: decide who owns the sub (usually the kick), high-pass the guitars and use dynamic EQ on palm-mute build-ups.
+STYLE: Metal | metal | Kick, bass guitar and down-tuned guitars crowd 60-250 Hz: decide who owns the sub (usually the kick), high-pass the guitars and use dynamic EQ on palm-mute build-ups.
 Heavy metal | metal | -1 0 | | Black Sabbath, Iron Maiden, Judas Priest
 Thrash metal | metal | 0 0 | | Metallica, Slayer, Megadeth
 Speed metal | metal | -1 0 | | Motörhead
@@ -74,8 +79,9 @@ Mathcore | metal | 0 0 | | The Dillinger Escape Plan, Converge
 Post-metal | metal | -1 0 | | Isis, Neurosis
 Kawaii metal | metal | 1 0 | | BABYMETAL
 
+GROUP: Punk & Hardcore
 
-GROUP: Punk & hardcore | rock | Raw energy over polish: keep the guitars' bite and the drums' attack, and high-pass anything that blurs the kick.
+STYLE: Punk & hardcore | rock | Raw energy over polish: keep the guitars' bite and the drums' attack, and high-pass anything that blurs the kick.
 Punk rock | rock | 1 -1 | | Ramones, Sex Pistols, The Clash
 Hardcore punk | rock | 1 -1 | | Black Flag, Minor Threat, Bad Brains
 Pop punk | rock | 1 0 | | Blink-182, Green Day, Paramore

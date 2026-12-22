@@ -247,9 +247,10 @@ void PreviewPanel::refresh()
     // (the reason 16-24 bits sound identical on a loud master and 8 bits only hiss in the quiet parts)
     const double snapped = ml::PreviewBits::snap (bits);
     const double lsb = std::exp2 (1.0 - snapped);
+    const auto& algorithms = theory.at (session);
     double errRms = dith ? 0.5 * lsb : lsb / std::sqrt (12.0); // TPDF: LSB^2/12 + LSB^2/6;  rounding: LSB^2/12
     if (dith) // shaped noise: judge it where the ear is most sensitive (1-6 kHz)
-        errRms *= std::pow (10.0, proc.getBitPreview().bandErrorDb (shapeIndex, 1000.0, 6000.0, true) / 20.0);
+        errRms *= std::pow (10.0, algorithms.bandErrorDb (shapeIndex, 1000.0, 6000.0, true) / 20.0);
     const double errDb = 20.0 * std::log10 (errRms);
     const double levels = std::floor (std::exp2 (snapped - 1.0)) + std::ceil (std::exp2 (snapped - 1.0));
     juce::String what = ml::PreviewBits::format (snapped) + ": " + juce::String ((juce::int64) juce::jmax (3.0, levels)) + " levels. "
@@ -269,7 +270,7 @@ void PreviewPanel::refresh()
     {
         what << ".";
     }
-    bitStatus = what + "  " + describeShape (proc.getBitPreview(), shapeIndex, dith);
+    bitStatus = what + "  " + describeShape (algorithms, shapeIndex, dith);
     if (! bitsEnabled)
         bitStatus = "Off.  " + bitStatus;
     shape.setAlpha (dith ? 1.0f : 0.45f);

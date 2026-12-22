@@ -127,7 +127,7 @@ void ABPanel::updateButtons()
     for (int i = 0; i < coach::ReferencePlayer::numModes; ++i)
         modeButtons[(size_t) i].setToggleState (i == m, juce::dontSendNotification);
     matchButton.setToggleState (proc.getReferenceMatch(), juce::dontSendNotification);
-    ejectButton.setEnabled (track != nullptr || proc.getReferencePlayer().isLoading());
+    ejectButton.setEnabled (track != nullptr || proc.getReferencePlayer().isLoading() || shownStatus.isNotEmpty());
 }
 
 void ABPanel::setB (bool b)
@@ -148,6 +148,11 @@ void ABPanel::loadFile (const juce::File& f)
 {
     if (! f.existsAsFile())
         return;
+    if (track == nullptr || track->file != f) // the cue point belonged to the other song
+    {
+        proc.getReferencePlayer().setCue (0.0);
+        proc.uiState.setProperty (ui::abCue, 0.0, nullptr);
+    }
     proc.uiState.setProperty (ui::abFile, f.getFullPathName(), nullptr);
     proc.getReferencePlayer().load (f);
     refresh();
@@ -232,7 +237,25 @@ void ABPanel::refresh()
     if (track == nullptr && ! player.isLoading() && proc.wantsReference())
         proc.setListeningToReference (false); // nothing to play
 
-    const auto status = player.getStatus();
+    auto status = player.getStatus();
+    if (track != nullptr && ! player.isLoading() && status.isNotEmpty())
+    {
+        // the last file couldn't be used: the song before it is still there - in the session too. Say
+        // why for a few seconds, then show the song again
+        const double now = juce::Time::getMillisecondCounterHiRes() * 0.001;
+        if (failure != status)
+        {
+            failure = status;
+            failedAt = now;
+            proc.uiState.setProperty (ui::abFile, track->file.getFullPathName(), nullptr);
+        }
+        if (now - failedAt > 6.0)
+            status = {};
+    }
+    else
+    {
+        failure = {};
+    }
     const bool b = proc.wantsReference();
     const bool match = proc.getReferenceMatch();
     const int mode = player.getMode();

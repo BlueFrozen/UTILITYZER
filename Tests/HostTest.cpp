@@ -117,6 +117,16 @@ int main (int argc, char** argv)
     check (plugin->getLatencySamples() == 0, "Reports zero latency");
     check (plugin->getParameters().size() >= 26, "Parameters exposed: " + juce::String (plugin->getParameters().size()));
 
+    // what the DAW sees when the plug-in opens: nothing that changes the sound is on
+    {
+        juce::StringArray on;
+        for (auto* p : plugin->getParameters())
+            for (auto* name : { "SRC Preview", "Bit Depth Preview", "Dither", "Bass Listen", "Unity Gain", "DC Filter", "Invert Left", "Invert Right" })
+                if (p->getName (64) == name && p->getValue() > 0.5f)
+                    on.add (name);
+        check (on.isEmpty(), "Opens with everything off, dither too" + (on.isEmpty() ? juce::String() : ": on are " + on.joinIntoString (", ")));
+    }
+
     auto layout = plugin->getBusesLayout();
     layout.inputBuses.getReference (0) = juce::AudioChannelSet::stereo();
     layout.outputBuses.getReference (0) = juce::AudioChannelSet::stereo();
@@ -194,7 +204,7 @@ int main (int argc, char** argv)
         setParam (*plugin, "SRC Rate", 0.879079f); // 44.1 kHz on the log scale
         setParam (*plugin, "SRC Converter", 0.0f);
         setParam (*plugin, "Bit Depth", 0.8f); // 16 bits on the log scale
-        setParam (*plugin, "Dither", 1.0f);
+        setParam (*plugin, "Dither", 0.0f);
         plugin->releaseResources();
     }
 
@@ -320,8 +330,12 @@ int main (int argc, char** argv)
 
         // offline rendering (non-realtime) behaves the same
         {
+            const double liveTail = plugin->getTailLengthSeconds();
             plugin->setNonRealtime (true);
             plugin->prepareToPlay (48000.0, 512);
+            const double offlineTail = plugin->getTailLengthSeconds();
+            check (liveTail >= 3.0 && liveTail < 10.0 && offlineTail == 0.0,
+                   juce::String::formatted ("Tail as the host sees it: %.1f s live (the meters fall), %.1f s in an export", liveTail, offlineTail));
             auto [ex, fin] = run (*plugin, 48000.0, { 512, 37 }, 20);
             setParam (*plugin, "Width Band 1", 0.0f);
             auto [ex2, fin2] = run (*plugin, 48000.0, { 512 }, 20, false);
@@ -360,7 +374,6 @@ int main (int argc, char** argv)
                 setParam (*plugin, name, 0.0f);
             setParam (*plugin, "Width Band 1", 0.5f);
             setParam (*plugin, "Width Band 4", 0.5f);
-            setParam (*plugin, "Dither", 1.0f);
             check (quiet < 2.5 * loud + 0.05, juce::String::formatted ("Silence after loud audio costs no more (no denormals): %.3f ms per block "
                                                                       "in silence, %.3f ms with audio", quiet, loud));
         }
@@ -383,17 +396,18 @@ int main (int argc, char** argv)
                 { "listen side", { { "Listen", 1.0f } } },
                 { "SRC preview", { { "SRC Preview", 1.0f } } },
                 { "SRC stepped 8 kHz", { { "SRC Preview", 1.0f }, { "SRC Converter", 1.0f }, { "SRC Rate", 0.738760f } } },
-                { "bit depth + dither", { { "Bit Depth Preview", 1.0f } } },
-                { "bit depth, optimized dither", { { "Bit Depth Preview", 1.0f }, { "Dither Shape", 4.0f / 6.0f } } },
+                { "bit depth, no dither", { { "Bit Depth Preview", 1.0f } } },
+                { "bit depth + dither", { { "Bit Depth Preview", 1.0f }, { "Dither", 1.0f } } },
+                { "bit depth, optimized dither", { { "Bit Depth Preview", 1.0f }, { "Dither", 1.0f }, { "Dither Shape", 4.0f / 6.0f } } },
                 { "unity gain", { { "Unity Gain", 1.0f }, { "Input Gain", 0.75f } } },
                 { "delta: phase", { { "Phase Rotation", 0.25f }, { "Delta", 3.0f / 7.0f } } },
-                { "delta: bit depth", { { "Bit Depth Preview", 1.0f }, { "Delta", 1.0f } } },
+                { "delta: bit depth", { { "Bit Depth Preview", 1.0f }, { "Dither", 1.0f }, { "Delta", 1.0f } } },
             };
             const std::pair<const char*, float> neutral[] = {
                 { "Gain", 0.5f }, { "Phase Rotation", 0.0f }, { "DC Filter", 0.0f }, { "DC Offset", 0.5f }, { "Width Band 1", 0.5f },
                 { "Width Band 4", 0.5f }, { "Width Band 2 Solo", 0.0f }, { "Band 2 Solo", 0.0f }, { "Bass Listen", 0.0f }, { "Listen", 0.0f },
                 { "SRC Preview", 0.0f }, { "SRC Converter", 0.0f }, { "SRC Rate", 0.879079f }, { "Bit Depth Preview", 0.0f },
-                { "Dither Shape", 0.0f }, { "Unity Gain", 0.0f }, { "Input Gain", 0.5f }, { "Delta", 0.0f } };
+                { "Dither", 0.0f }, { "Dither Shape", 0.0f }, { "Unity Gain", 0.0f }, { "Input Gain", 0.5f }, { "Delta", 0.0f } };
             juce::StringArray stuck;
             for (auto& c : cases)
             {

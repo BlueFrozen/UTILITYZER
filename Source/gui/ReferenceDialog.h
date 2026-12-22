@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../PluginProcessor.h"
+#include "GenreBrowser.h"
 #include "Theme.h"
 
 /** "Add reference song" overlay. Three ways to measure a reference:
@@ -25,6 +26,9 @@ public:
     /** tag: suggested genre tag; tags: genre tags to offer. */
     void open (const juce::String& tag, const juce::StringArray& tags);
     void close();
+
+    /** The genre tag was clicked: show the genre browser with this. */
+    std::function<void (GenreBrowser::Request)> onBrowse;
 
     /** Called after a reference was saved: the target key to select, and a message to show. */
     std::function<void (const juce::String& key, const juce::String& message)> onSaved;
@@ -56,6 +60,7 @@ private:
     void linkEdited();
     void applyMetadata (const coach::links::Metadata& md);
     void chooseFile();
+    void browseTags();
     void startFile (const juce::File& f);
     void toggleMeasure();
     void togglePreview();
@@ -88,7 +93,8 @@ private:
     juce::TextButton resetButton { "RESET METERS" };
 
     juce::TextEditor nameEditor, artistEditor;
-    juce::ComboBox tagBox;
+    PickerBox tagBox;
+    juce::StringArray ownTags;
     juce::TextButton saveButton { "SAVE REFERENCE" }, cancelButton { "CANCEL" };
 
     std::unique_ptr<juce::FileChooser> chooser;

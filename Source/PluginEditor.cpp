@@ -93,7 +93,7 @@ AudioColorView::AudioColorView (AudioColorProcessor& p)
 
     // ---- system & security overlay ----
     infoButton.getProperties().set ("keepCase", true);
-    infoButton.setTooltip ("About UTILITYZER, and Windows security: TPM 2.0, Memory integrity and the plug-in's exploit protection");
+    infoButton.setTooltip ("About UTILITYZER: version, TPM 2.0 and Memory integrity support, and how this build is protected");
     infoButton.onClick = [this] { openSystemPanel(); };
     addAndMakeVisible (infoButton);
 
@@ -163,6 +163,11 @@ AudioColorView::AudioColorView (AudioColorProcessor& p)
     referenceDialog.onSaved = [this] (const juce::String& key, const juce::String& message) { coachPanel.referenceSaved (key, message); };
     addChildComponent (referenceDialog);
     addChildComponent (systemPanel);
+
+    // ---- the genre browser: the target to judge against, and the genre tag of a new reference ----
+    coachPanel.onBrowse = [this] (GenreBrowser::Request r) { openGenreBrowser (std::move (r)); };
+    referenceDialog.onBrowse = [this] (GenreBrowser::Request r) { openGenreBrowser (std::move (r)); };
+    addChildComponent (genreBrowser);
 
     // the Bass Room's genre scales and tips judge against the Feedback panel's target
     bass.getTarget = [this] { return coachPanel.currentTarget(); };
@@ -313,6 +318,14 @@ bool AudioColorView::openHelp (const juce::String& id)
     return false;
 }
 
+void AudioColorView::openGenreBrowser (GenreBrowser::Request r)
+{
+    if (genreBrowser.isOpen()) // (the click that opened it can report twice)
+        return;
+    helpBubble.dismiss();
+    genreBrowser.open (std::move (r), *this);
+}
+
 void AudioColorView::openSystemPanel()
 {
     systemPanel.setBounds (getLocalBounds());
@@ -440,7 +453,7 @@ void AudioColorView::paintChassis (juce::Graphics& g)
     g.fillAll();
     theme::textureFill (g, getLocalBounds().toFloat(), 0.8f);
     for (auto* c : getChildren())
-        if (c->isVisible() && c->isOpaque() && c != &referenceDialog && c != &systemPanel && c != &helpWindow)
+        if (c->isVisible() && c->isOpaque() && c != &referenceDialog && c != &systemPanel && c != &genreBrowser && c != &helpWindow)
             theme::panelShadow (g, c->getBounds().toFloat());
 
     // ---- header bar: a raised strip ----
@@ -605,6 +618,8 @@ void AudioColorView::resized()
 
     referenceDialog.setBounds (getLocalBounds());
     systemPanel.setBounds (getLocalBounds());
+    if (genreBrowser.isOpen())
+        genreBrowser.setBounds (getLocalBounds());
 
     r.reduce (8, 8);
     if (currentPage == utilityPage)

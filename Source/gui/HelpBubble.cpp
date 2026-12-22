@@ -43,54 +43,6 @@ juce::String summaryOf (const Entry& e)
 
 namespace
 {
-/** Three box-blur passes each way approximate a Gaussian blur. */
-void blur (juce::Image& img, int radius)
-{
-    if (! img.isValid() || radius < 1)
-        return;
-    juce::Image::BitmapData bd (img, juce::Image::BitmapData::readWrite);
-    const int channels = bd.pixelStride;
-    std::vector<uint8_t> copy;
-
-    auto pass = [&] (bool horizontal)
-    {
-        const int lines = horizontal ? bd.height : bd.width;
-        const int count = horizontal ? bd.width : bd.height;
-        const int step = horizontal ? bd.pixelStride : bd.lineStride;
-        const int n = 2 * radius + 1;
-        copy.resize ((size_t) (count * channels));
-
-        for (int l = 0; l < lines; ++l)
-        {
-            uint8_t* p = horizontal ? bd.getLinePointer (l) : bd.getPixelPointer (l, 0);
-            for (int i = 0; i < count; ++i)
-                std::memcpy (&copy[(size_t) (i * channels)], p + i * step, (size_t) channels);
-
-            int sum[4] = { 0, 0, 0, 0 };
-            for (int k = -radius; k <= radius; ++k)
-            {
-                const int j = juce::jlimit (0, count - 1, k);
-                for (int c = 0; c < channels; ++c)
-                    sum[c] += copy[(size_t) (j * channels + c)];
-            }
-            for (int i = 0; i < count; ++i)
-            {
-                for (int c = 0; c < channels; ++c)
-                    p[i * step + c] = (uint8_t) (sum[c] / n);
-                const int add = juce::jmin (count - 1, i + radius + 1), sub = juce::jmax (0, i - radius);
-                for (int c = 0; c < channels; ++c)
-                    sum[c] += (int) copy[(size_t) (add * channels + c)] - (int) copy[(size_t) (sub * channels + c)];
-            }
-        }
-    };
-
-    for (int i = 0; i < 3; ++i)
-    {
-        pass (true);
-        pass (false);
-    }
-}
-
 /** "LABEL: text" lines (the lists in the explanations) get their label highlighted. */
 int labelLength (const juce::String& line)
 {
@@ -219,8 +171,7 @@ void Window::open (const Entry& e, juce::Component& host)
     setVisible (false);
 
     // a frosted copy of the interface behind the card (taken while this window is hidden)
-    backdrop = host.createComponentSnapshot (host.getLocalBounds(), true, 0.25f).convertedToFormat (juce::Image::ARGB);
-    blur (backdrop, 2);
+    backdrop = theme::frostedCopy (host);
 
     body.setEntry (&e);
     viewport.setViewPosition (0, 0);
@@ -267,28 +218,12 @@ void Window::layoutCard()
 
 void Window::paint (juce::Graphics& g)
 {
-    const auto area = getLocalBounds().toFloat();
-    g.fillAll (theme::bg);
-    if (backdrop.isValid())
-    {
-        g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
-        g.drawImage (backdrop, area, juce::RectanglePlacement::stretchToFit);
-    }
-    g.fillAll (juce::Colour (0xff05070c).withAlpha (0.5f));
-    g.setGradientFill (juce::ColourGradient (juce::Colours::transparentBlack, area.getCentreX(), area.getCentreY(),
-                                             juce::Colours::black.withAlpha (0.5f), area.getX(), area.getY(), true));
-    g.fillRect (area);
-
+    theme::paintFrosted (g, getLocalBounds().toFloat(), backdrop);
     if (entry == nullptr)
         return;
 
     // the card: a raised panel with a soft shadow
-    for (int i = 10; i >= 1; --i)
-    {
-        const float grow = (float) i * 3.0f;
-        g.setColour (juce::Colours::black.withAlpha (0.07f));
-        g.fillRoundedRectangle (card.translated (0.0f, 8.0f).expanded (grow), 10.0f + grow);
-    }
+    theme::cardShadow (g, card);
     {
         juce::Graphics::ScopedSaveState s (g);
         g.reduceClipRegion (theme::chamfer (card, 12.0f));

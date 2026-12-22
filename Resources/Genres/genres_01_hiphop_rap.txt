@@ -1,28 +1,28 @@
 # UTILITYZER genre library - read by Source/coach/GenreTaxonomy.cpp (embedded in the plugin)
 #
-#   FAMILY: <name>                                  top-level menu (a name used again, also in another
-#                                                   file, continues the same family)
-#   SECTION: <name>                                 heading inside the family, for the groups below it
-#   GROUP:  <name> | <archetype> | <note>           submenu; entries inherit archetype and note
+#   FAMILY: <name>                         a big family, listed on the left of the genre browser
+#   GROUP:  <name>                         one of its few big groups (a tab)
+#   STYLE:  <name> | <archetype> | <note>  a caption inside the group; the genres below it inherit
+#                                          the archetype and the mastering note
 #   <genre> | <archetype> | <L S C> | <mastering note> | <reference artists>
 #
-# archetype  one of the base profiles (see GenreTaxonomy.cpp), empty = the group's, or
+# archetype  one of the base profiles (see GenreTaxonomy.cpp), empty = the style's, or
 #            "=<preset name>" to reuse a built-in preset as it is
 # L S C      offsets from the archetype: L = integrated loudness (LU), S = sub / low bass (dB),
 #            C = low-end crest (dB, negative = more squashed / distorted). Missing = 0
 # Every number is an informed ESTIMATE (see GENRES.md). Capture real songs for exact targets.
 
-FAMILY: Hip-Hop
+FAMILY: Hip-Hop & Rap
 
-SECTION: Underground & internet rap
+GROUP: Underground Rap
 
-GROUP: Rage & Opium | rage | Distorted 808s under buzzing supersaw leads. Clip deliberately on the 808 / drum bus rather than the master, keep the 808 fundamental mono and leave 1-4 kHz to the lead stack and vocal. Loud masters are normal here; keep the true peak below -1 dBTP so the encoder doesn't add more distortion.
+STYLE: Rage & Opium | rage | Distorted 808s under buzzing supersaw leads. Clip deliberately on the 808 / drum bus rather than the master, keep the 808 fundamental mono and leave 1-4 kHz to the lead stack and vocal. Loud masters are normal here; keep the true peak below -1 dBTP so the encoder doesn't add more distortion.
 Rage | =Rage | | | Playboi Carti (Whole Lotta Red), Trippie Redd, Yung Fazo, Mario Judah, Yeat
 Opium sound | rage | 0 1 | Darker, synth-stacked rage with heavily processed vocals: the 808 distortion is part of the tone, so shape it before the master and keep it mono. | Ken Carson, Destroy Lonely, Homixide Gang, Playboi Carti
 Maximalist rage | rage | 1 1 -1 | Everything is blown out on purpose: choose what distorts first (usually the 808 / drum bus), keep the snare transient and the vocal intelligible, and check the master on earbuds for fatigue. | OsamaSon, Che, Yung Fazo
 New jazz | rage | 0 0 | Trap offshoot from the SoundCloud underground (a RateYourMusic tag); master it like rage. |
 
-GROUP: Plugg family | plugg | Dreamy, minimal beats on synth pads and bells with beat skips, crash cymbals and accent snares on half-beats. Keep the 808 clean and round, don't over-limit: the space is the sound.
+STYLE: Plugg | plugg | Dreamy, minimal beats on synth pads and bells with beat skips, crash cymbals and accent snares on half-beats. Keep the 808 clean and round, don't over-limit: the space is the sound.
 Plugg | plugg | 0 0 | | MexikoDro, StoopidXool, BeatPluggz
 PluggnB | plugg | -1 -1 1 | Plugg + R&B: jazzy electric-piano chords, soft vocals and bouncy 808s. Keep the 808 punchy but tidy and give the top a soft shimmer instead of hype. | Summrs, Kankan, Autumn!, Lil Shine, Izaya Tiji, Weiland, SoFaygo, Kashdami
 Dark plugg (DMV, evil plugg) | plugg | 1 1 | Ominous, aggressive plugg born from the DMV trap scene, with stock piano melodies; heavier 808 and denser master than plugg. | XanGang, Orcery, Eddie Gianni, Slimesito, Glokk40Spaz, Smokingskul, elijxhwtf
@@ -37,7 +37,7 @@ Dream plugg | plugg | -1 0 | Hazier, more melodic plugg tag. | Tony Shhnow
 Vamp plugg | plugg | 1 0 | A darker, vampire-styled plugg. |
 #chugg (Mexico) | plugg | 0 1 | Scene-specific evolution of plugg from Mexico City's alternative reggaeton scene (La Obsession Factory collective). | Doony Graff, Ezya, GlobalBoy, Nokyya
 
-GROUP: Jerk & UK underground | jerk | Fast, sparse, snare-heavy drums with melodic synths. The bass is meant to rattle the speakers: let it distort, but keep the snare above it so the bounce survives the limiter.
+STYLE: Jerk & UK underground | jerk | Fast, sparse, snare-heavy drums with melodic synths. The bass is meant to rattle the speakers: let it distort, but keep the snare above it so the bounce survives the limiter.
 Jerk | jerk | 0 0 | New York microgenre blending cloud rap, digicore, Milwaukee lowend and plugg. | Xaviersobased, 1c34, kashpaint, Nettspend, Yhapojj, Phreshboyswag
 UK underground (UK Ug) | jerk | -1.5 0 0.5 | Hazy, dance-like production with the lead vocal pushed back into atmospheric layers, distorted 808s and futuristic synths. Don't force the vocal forward in mastering - keep the haze. | fakemink, EsDeeKid, Fimiguerrero, YT, Len, Feng, Rico Ace, Lancer
 Vampjerk | jerk | 1 0 | Sigilkore-influenced jerk. | Islurwhenitalk, Subiibabii
@@ -46,7 +46,7 @@ Jugg | jerk | 0 0 | Derivative of jerk (jugg rap, jugg edits). |
 2k13 hood EDM | jerk | 1 0 | EDM-trap microgenre from the jerk orbit. | st47ic
 Lowend (Milwaukee) | jerk | 0 2 0.5 | Heavy bass, slowed beats and fast claps - the Milwaukee scene that shaped jerk. |
 
-GROUP: Sigilkore, hexD & crushed | crushed | Distortion, bitcrushing and odd mixing are the aesthetic. Apply them as effects by ear, then finish with a clean true-peak limiter, and check on a phone that crushed transients and vocals still cut.
+STYLE: Sigilkore, hexD & crushed | crushed | Distortion, bitcrushing and odd mixing are the aesthetic. Apply them as effects by ear, then finish with a clean true-peak limiter, and check on a phone that crushed transients and vocals still cut.
 Sigilkore | crushed | 1 0 | Trap and cloud rap with occult themes; complex DJ-style mixing and digital stereo effects layered over the vocals. Check the mono compatibility of those effects and keep the sub mono. | Luci4, Islurwhenitalk, Jewelxxet, Odetari, 6arelyhuman, siouxxie
 Dutch sigilkore | crushed | 1 0 | Dutch strain of sigilkore (No Bells). |
 Maplekore | crushed | 0 0 | Micro-tag from the sigilkore / evil-plugg orbit (No Bells). | kaystrueno
@@ -57,7 +57,7 @@ Crushed trap | crushed | 0 0 | Lo-bit, bitcrushed trap with spacy cloud-rap atmo
 Krushclub | crushed | 2 0 -1 | Bitcrushed club: Jersey-club bounce + hexD distortion + EDM. Keep the kick pattern punchy through the crush; loud by design. | Lumi Athena, Jnhygs, Odetari, 6arelyhuman
 Sextrance | crushed | 1 0 | HexD fused with trance: supersaw leads over crushed trap drums. |
 
-GROUP: Digicore & hyperpop | hyper | Distortion, clipping and loudness are features, not flaws - but decide where the clipping happens and keep the pitched vocal stack readable.
+STYLE: Digicore & hyperpop | hyper | Distortion, clipping and loudness are features, not flaws - but decide where the clipping happens and keep the pitched vocal stack readable.
 Digicore | =Digicore | | | glaive, ericdoa, quinn, midwxst, d0llywood1, novagang, helix tears
 Hyperpop | hyper | 0 0 | | 100 gecs, SOPHIE, A. G. Cook, Charli XCX
 Glitchcore | hyper | 1 0 -0.5 | Stutter edits and extreme pitch effects. |
@@ -66,46 +66,21 @@ Bubblegum bass | hyper | 0 0 | Candy-coated PC Music pop with a heavy low end. |
 Sleazepop | hyper | 0 0 | 2025-26 tag for sleazy, electroclash-tinged hyperpop. | 2hollis, underscores, Ninajirachi
 Hyperpop-adjacent (post-hyperpop) | hyper | -1 0 1 | Pitched vocals and digital textures in more emotional, genre-fluid pop. | Lucy Bedroque, Oklou
 
-GROUP: Cloud, emo & SoundCloud | cloud | Hazy, reverb-soaked beats: control the reverb build-up at 150-400 Hz and keep the 808 under the haze, not inside it.
+STYLE: Cloud, emo & SoundCloud | cloud | Hazy, reverb-soaked beats: control the reverb build-up at 150-400 Hz and keep the 808 under the haze, not inside it.
 Cloud rap | cloud | 0 0 | | Lil B, Clams Casino, Yung Lean, A$AP Rocky (early)
 Drain (Drain Gang) | cloud | -1 0 1 | Swedish cloud rap with bright, glassy synths and airy vocals; keep the top smooth. | Bladee, Ecco2k, Thaiboy Digital, Whitearmor
 Emo rap | cloud | 0 0 | | Bones, Black Kray, Lil Peep, XXXTentacion, Juice WRLD
 SoundCloud rap | trap | 1 1 -1 | The blown-out, distorted 2016-18 SoundCloud sound. | Lil Pump, Smokepurpp, Ski Mask the Slump God
 Ambient rap | cloud | -2 -1 1 | Producer-driven ambient rap between idyllic electronica and glitch-hop. | cutspace, ian
 
-GROUP: Horrorcore, industrial & trap metal | trapmetal | Blown-out 808s and guitars fight over 80-250 Hz: decide who owns the low mids, carve the other, keep the 808 fundamental mono.
+STYLE: Trap metal & horrorcore | trapmetal | Blown-out 808s and guitars fight over 80-250 Hz: decide who owns the low mids, carve the other, keep the 808 fundamental mono.
 Trap metal | =Trap Metal | | | Scarlxrd, Ghostemane, City Morgue
 Horrorcore | boombap | 0 0 | Horror-themed rap: dark samples, heavy kicks. | Gravediggaz, Brotha Lynch Hung, Esham, Insane Clown Posse
 Industrial hip-hop | hyper | 1 0 -1 | Abrasive noise and harsh synths: decide what may clip and protect the vocal. | Death Grips, clipping., dälek
 
-GROUP: Experimental & abstract | boombap | Sampled drums and loops with real dynamics: keep the kick's punch, glue gently, don't chase trap-level sub or loudness.
-Abstract hip-hop (sLUms, NY) | boombap | -2 -1 2 | Dusty, loop-based and dynamic. | MIKE, Earl Sweatshirt, Navy Blue, Medhane
-Drumless rap | boombap | -3 -3 2 | Loops without drums: very dynamic, nothing to limit hard. | Ka, Roc Marciano, Mach-Hommy
-Griselda-style grimy rap | boombap | 0 0 | | Westside Gunn, Conway the Machine, Benny the Butcher
-Experimental hip-hop | hyper | -1 0 1 | | JPEGMAFIA, Danny Brown, billy woods, Injury Reserve
-Nerdcore | boombap | -1 -1 | | MC Frontalot, MC Chris
+GROUP: Trap, Drill & Phonk
 
-GROUP: Global underground | trap
-Grime | garage | 0 0 | 140 BPM with sub bass and square-wave stabs: keep the sub clean and mono. | Wiley, Dizzee Rascal, Skepta, JME, Stormzy
-UK road rap | trap | -1 0 | | Giggs, Nines, Potter Payper
-Afroswing | afro | -1 0 | | J Hus, NSG, Not3s
-French rap (cloud, trap) | trap | 0 0 | | PNL, Ninho, SCH
-Deutschrap (trap) | trap | 0 0 | | Ufo361, Capital Bra, RAF Camora
-Italian trap | trap | 0 0 | | Sfera Ebbasta, Lazza, Tedua
-Spanish trap | trap | 0 0 | | Yung Beef
-Russian underground rap | cloud | 0 0 | | Pharaoh, Boulevard Depo, OG Buda
-Polish rap | trap | 0 0 | | Taco Hemingway, Quebonafide
-Brazilian trap | trap | 0 0 | | Matuê, Teto
-Argentine trap & underground | trap | 0 0 | | Duki, Khea, SwaggerBoyz (AgusFortnite2008, Stiffy)
-Chinese underground rap | trap | 0 0 | | Bloodz Boi, Billionhappy, Jackzebra, Higher Brothers
-Thai underground rap | trap | 0 0 | | Illslick, Youngohm
-Japanese underground rap | cloud | 0 0 | | KOHH, Jin Dogg
-Arabic trap | trap | 0 0 | | Wegz, Marwan Pablo, ElGrandeToto
-Canadian underground rap | trap | 0 0 | | Eric Reprid
-
-SECTION: Trap, drill & phonk
-
-GROUP: Trap styles & regional | trap | The 808 usually carries the low end: tune it to the key, make sure its tail doesn't swallow the kick, and give it upper harmonics so it survives phone speakers.
+STYLE: Trap | trap | The 808 usually carries the low end: tune it to the key, make sure its tail doesn't swallow the kick, and give it upper harmonics so it survives phone speakers.
 Trap (Atlanta) | =Hip-Hop / Trap | | | T.I., Gucci Mane, Young Jeezy, Future, Migos
 Melodic trap | trap | -1 0 0.5 | | Lil Baby, Gunna, Young Thug
 Dark trap | trap | 1 1 | | $uicideboy$, Night Lovell
@@ -120,7 +95,7 @@ Louisiana trap (Baton Rouge) | trap | 0 0 | | NBA YoungBoy, Kevin Gates, Boosie 
 Florida trap | trap | 0 1 | | Kodak Black, YNW Melly
 Houston underground | trap | 0 0 | | Maxo Kream, Sauce Walka
 
-GROUP: Drill | drill | Drill lives on sliding 808s that sweep 40-100 Hz: check several notes, keep the 808 mono, and duck its upper harmonics under the vocal (dynamic EQ keyed by the vocal) so words don't vanish when the slides hit.
+STYLE: Drill | drill | Drill lives on sliding 808s that sweep 40-100 Hz: check several notes, keep the 808 mono, and duck its upper harmonics under the vocal (dynamic EQ keyed by the vocal) so words don't vanish when the slides hit.
 Chicago drill | drill | 0 0 | Dark, raw trap-based drill. | Chief Keef, Lil Durk, King Von, G Herbo
 UK drill | drill | 0 1 | Sliding 808s, skippy hats, dark piano. | 67, Headie One, Digga D, Unknown T, Loski
 Brooklyn drill | drill | 0 1 | UK-style production with New York delivery. | Pop Smoke, Fivio Foreign, Sheff G, Sleepy Hallow
@@ -138,7 +113,7 @@ Ghana drill (Asakaa) | drill | 0 0 | | Yaw Tog, O'Kenneth, Kwaku DMC
 Kenyan drill | drill | 0 0 | | Buruklyn Boyz, Wakadinali
 Afro drill | drill | 0 0 | Drill with Afrobeats percussion. |
 
-GROUP: Phonk | phonk | Memphis-rap and horrorcore roots: lo-fi samples, chopped-and-screwed vocals, distorted 808s. Saturate or clip the 808 on its own bus, not on the master.
+STYLE: Phonk | phonk | Memphis-rap and horrorcore roots: lo-fi samples, chopped-and-screwed vocals, distorted 808s. Saturate or clip the 808 on its own bus, not on the master.
 Phonk | phonk | 0 0 | | SpaceGhostPurrp, DJ Smokey, Soudiere, Freddie Dredd
 Drift phonk | phonk | 1 1 -0.5 | 808 cowbell melodies over overdriven bass: keep the cowbell from piercing at 2-4 kHz when it hits the limiter. | Kordhell, DVRST, PlayaPhonk, Ghostface Playa, INTERWORLD
 Brazilian phonk (funk automotivo) | funkbr | 1 1 | Phonk cowbells over Brazilian funk drums. |
@@ -156,3 +131,91 @@ Dirt phonk | phonk | 0 0 | |
 G-phonk | phonk | -1 0 | G-funk-flavoured phonk. |
 Dungeon rap | phonk | -1 0 | Dark, lo-fi proto-phonk from SpaceGhostPurrp's orbit. | SpaceGhostPurrp, Raider Klan
 Memphis rap (90s) | boombap | -2 0 1 | Four-track tape grit, hiss and crunch: keep it dynamic and don't brighten the hiss. | Three 6 Mafia, DJ Spanish Fly, Tommy Wright III, Project Pat
+
+GROUP: Classic Hip-Hop
+
+STYLE: Boom bap & golden age | boombap | Sampled drums and bass with real dynamics: keep the kick's punch, glue with gentle bus compression, and don't chase trap-level sub.
+Boom bap | boombap | 0 0 | | DJ Premier, Pete Rock, Gang Starr, Nas
+Golden age hip-hop | boombap | -1 0 | | Public Enemy, Eric B. & Rakim, A Tribe Called Quest
+Old-school hip-hop | boombap | -3 -2 2 | | Grandmaster Flash, Sugarhill Gang, Kurtis Blow
+East Coast hardcore | boombap | 0 0 | | Mobb Deep, Wu-Tang Clan, M.O.P.
+Jazz rap | boombap | -1 -1 1 | | A Tribe Called Quest, Digable Planets, Guru
+Conscious hip-hop | boombap | -1 0 | | Common, Mos Def, Talib Kweli
+Alternative hip-hop | boombap | -1 0 | | De La Soul, OutKast, The Pharcyde
+Backpack rap | boombap | -1 0 | | Black Star, Atmosphere, Aesop Rock
+Political hip-hop | boombap | 0 0 | | Public Enemy, dead prez, Run the Jewels
+Turntablism | boombap | -1 -1 1 | | DJ Qbert, Invisibl Skratch Piklz
+Instrumental hip-hop | lofi | 0 0 | | J Dilla, Madlib, Nujabes
+Lo-fi hip-hop | =Lo-fi / Chill | | | Nujabes, J Dilla, idealism
+Chillhop | lofi | 0 0 | |
+Christian hip-hop | trap | 0 0 | | Lecrae, NF
+
+STYLE: West Coast | boombap | Warm, rolling low end with synth leads: fuller upper bass than trap, less extreme sub.
+G-funk | boombap | 0 1 | Synth leads, P-funk samples and rolling bass. | Dr. Dre, Snoop Dogg, Warren G, Nate Dogg
+Gangsta rap | boombap | 0 0 | | N.W.A, Ice Cube, Ice-T
+Hyphy | trap | 1 1 | Bay Area party rap: thumping and uptempo. | E-40, Mac Dre, Keak da Sneak, Too $hort
+Mob music (Bay Area) | trap | 0 0 | | Mozzy, E-40
+Ratchet (LA) | trap | 1 1 | Minimal, clap-heavy West Coast club rap. | DJ Mustard, YG, Ty Dolla $ign
+Jerk rap (2000s LA) | trap | -1 0 | Late-2000s LA jerkin' party rap: sparse, snap-accented beats and siren synths. | New Boyz, Audio Push
+
+STYLE: The South | trap | The 808 usually carries the low end: tune it to the key and keep its tail off the kick.
+Southern hip-hop (dirty south) | trap | 0 0 | | OutKast, UGK, 8Ball & MJG
+Crunk | trap | 1 1 -0.5 | | Lil Jon, Ying Yang Twins, Three 6 Mafia
+Snap | trap | 0 0 | | D4L, Dem Franchize Boyz, Soulja Boy
+Chopped and screwed | trap | -2 0 1 | Slowed and pitched down: the low end drops in pitch too, so check the sub after slowing. | DJ Screw, Swishahouse, OG Ron C
+Houston rap | trap | 0 0 | | UGK, Z-Ro, Paul Wall, Slim Thug
+New Orleans bounce | trap | 1 0 | Triggerman beat and call-and-response chants. | Big Freedia, DJ Jubilee, Juvenile
+Miami bass | trap | 1 2 | Booming 808s at fast tempos: a huge sub that must stay clean. | 2 Live Crew, DJ Magic Mike
+Trap (2000s) | trap | 0 0 | | T.I., Gucci Mane, Young Jeezy
+
+STYLE: Midwest | trap
+Chopper (fast rap) | trap | 0 0 | | Twista, Tech N9ne, Bone Thugs-n-Harmony
+Detroit hip-hop (classic) | boombap | 0 0 | | Slum Village, Royce da 5'9", Eminem
+Chicago hip-hop | boombap | 0 0 | | Common, Kanye West (early), Lupe Fiasco
+
+STYLE: Abstract & experimental | boombap | Sampled drums and loops with real dynamics: keep the kick's punch, glue gently, don't chase trap-level sub or loudness.
+Abstract hip-hop (sLUms, NY) | boombap | -2 -1 2 | Dusty, loop-based and dynamic. | MIKE, Earl Sweatshirt, Navy Blue, Medhane
+Drumless rap | boombap | -3 -3 2 | Loops without drums: very dynamic, nothing to limit hard. | Ka, Roc Marciano, Mach-Hommy
+Griselda-style grimy rap | boombap | 0 0 | | Westside Gunn, Conway the Machine, Benny the Butcher
+Experimental hip-hop | hyper | -1 0 1 | | JPEGMAFIA, Danny Brown, billy woods, Injury Reserve
+Nerdcore | boombap | -1 -1 | | MC Frontalot, MC Chris
+
+STYLE: Pop, melodic & club | pop
+Pop rap | pop | 0 1 | | Drake, Post Malone, Jack Harlow
+Melodic rap | trap | -1 0 | | Juice WRLD, Polo G, Rod Wave
+Club rap | trap | 1 1 | |
+Jersey club rap | garage | 1 0 | Jersey club kick patterns and bed-squeak samples under rap. | DJ Sliink, Cookiee Kawaii
+Baltimore club rap | garage | 0 0 | Baltimore's syncopated club kicks paired with rap delivery. | Lor Mark
+Ringtone rap | trap | 0 0 | | Soulja Boy
+Hip house | house | 0 0 | | Jungle Brothers, Tyree Cooper
+
+GROUP: Rap Around the World
+
+STYLE: New school | trap
+Grime | garage | 0 0 | 140 BPM with sub bass and square-wave stabs: keep the sub clean and mono. | Wiley, Dizzee Rascal, Skepta, JME, Stormzy
+UK road rap | trap | -1 0 | | Giggs, Nines, Potter Payper
+Afroswing | afro | -1 0 | | J Hus, NSG, Not3s
+French rap (cloud, trap) | trap | 0 0 | | PNL, Ninho, SCH
+Deutschrap (trap) | trap | 0 0 | | Ufo361, Capital Bra, RAF Camora
+Italian trap | trap | 0 0 | | Sfera Ebbasta, Lazza, Tedua
+Spanish trap | trap | 0 0 | | Yung Beef
+Russian underground rap | cloud | 0 0 | | Pharaoh, Boulevard Depo, OG Buda
+Polish rap | trap | 0 0 | | Taco Hemingway, Quebonafide
+Brazilian trap | trap | 0 0 | | Matuê, Teto
+Argentine trap & underground | trap | 0 0 | | Duki, Khea, SwaggerBoyz (AgusFortnite2008, Stiffy)
+Chinese underground rap | trap | 0 0 | | Bloodz Boi, Billionhappy, Jackzebra, Higher Brothers
+Thai underground rap | trap | 0 0 | | Illslick, Youngohm
+Japanese underground rap | cloud | 0 0 | | KOHH, Jin Dogg
+Arabic trap | trap | 0 0 | | Wegz, Marwan Pablo, ElGrandeToto
+Canadian underground rap | trap | 0 0 | | Eric Reprid
+
+STYLE: Classic | trap
+K-hip-hop | trap | 0 0 | | Jay Park, Zico, Epik High
+J-rap | trap | 0 0 | | Awich, BAD HOP
+Desi hip-hop | trap | 0 0 | | DIVINE, Raftaar, Seedhe Maut
+South African hip-hop | trap | 0 0 | | AKA, Nasty C, Cassper Nyovest
+Nigerian rap | drill | 0 0 | | Odumodublvck, Olamide
+Rap en español | boombap | 0 0 | | Canserbero, Residente
+Brazilian hip-hop | boombap | 0 0 | | Racionais MC's, Emicida, Criolo
+French rap (classic) | boombap | 0 0 | | IAM, Suprême NTM, MC Solaar
+UK hip-hop | boombap | 0 0 | | Roots Manuva, Jehst

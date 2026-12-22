@@ -32,7 +32,7 @@ private:
     {
         int stage = 0, shape = 0;
         double bits = 16.0, srcHz = 44100.0;
-        bool dither = true, bitsOn = false, srcOn = false;
+        bool dither = false, bitsOn = false, srcOn = false;
         int srcMode = 0; // 0 clean, 1 raw, 2 stepped
         bool operator== (const Config& o) const noexcept
         {
@@ -51,7 +51,7 @@ private:
     float xForFreq (double f) const;
     float yForDb (double db) const;
     void columnsFromBins (const std::vector<double>& bins, std::vector<float>& cols) const;
-    void theoryColumns (std::vector<float>& cols) const;
+    void theoryColumns (std::vector<float>& cols);
     juce::Path curve (const std::vector<float>& cols, bool closed) const;
     void paintSpectrum (juce::Graphics&);
     void paintScope (juce::Graphics&);
@@ -67,6 +67,7 @@ private:
     std::vector<float> frameL, frameR, powL, powR, scopeL, scopeR;
     std::vector<double> avgPow, heldPow;
     std::vector<float> liveCols, heldCols, theoryCols;
+    ml::DitherTheory theory;
     bool hasAvg = false;
     int framesAveraged = 0;
     uint64_t analyzeFrom = 0, lastWrite = 0;

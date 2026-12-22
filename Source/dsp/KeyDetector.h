@@ -33,6 +33,7 @@ public:
     {
         decim = juce::jmax (1, (int) std::round (hostRate / 11025.0));
         rate = hostRate / decim;
+        publishedRate.store (rate, std::memory_order_relaxed);
         aa.setup (hostRate, 0.42 * rate, 8);
         fft = std::make_unique<juce::dsp::FFT> (fftOrder);
         window.resize ((size_t) fftSize);
@@ -98,11 +99,11 @@ public:
         }
         s.tuningCents = pubTuning.load (std::memory_order_relaxed);
         s.frames = pubFrames.load (std::memory_order_relaxed);
-        s.seconds = s.frames * (double) hop / juce::jmax (1.0, rate);
+        s.seconds = s.frames * (double) hop / juce::jmax (1.0, publishedRate.load (std::memory_order_relaxed));
         return s;
     }
 
-    double getAnalysisRate() const noexcept { return rate; }
+    double getAnalysisRate() const noexcept { return publishedRate.load (std::memory_order_relaxed); }
 
 private:
     void clear() noexcept
@@ -266,6 +267,7 @@ private:
     std::unique_ptr<juce::dsp::FFT> fft;
     std::vector<float> window, work, ring;
     double rate = 12000.0, shortDecay = 0.97;
+    std::atomic<double> publishedRate { 12000.0 }; // for the window (prepare() runs on the host's thread)
     int decim = 4, phase = 0, writePos = 0, filled = 0, sinceFrame = 0, frames = 0;
     std::array<double, 12> longSum {}, shortAcc {}, bassLong {}, bassShort {};
     double tuneC = 0.0, tuneS = 0.0, tuningSemis = 0.0;

@@ -79,7 +79,10 @@ public:
     bool acceptsMidi() const override { return false; }
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
-    double getTailLengthSeconds() const override { return 0.0; }
+    /** A host may stop calling a plug-in once its input is silent and its tail is over. The meters need
+        a few seconds to fall (short-term loudness: 3 s), and the A/B reference plays whatever the
+        track does. In an export nothing comes after the end. */
+    double getTailLengthSeconds() const override;
 
     int getNumPrograms() override { return 1; }
     int getCurrentProgram() override { return 0; }
@@ -128,7 +131,6 @@ public:
     float getMatchDb() const noexcept                       { return utility.getMatchDb(); }
     float getInputDc (int channel) const noexcept           { return utility.getInputDc (channel); }
     float getOutputDc (int channel) const noexcept          { return utility.getOutputDc (channel); }
-    const ml::BitDepthPreview& getBitPreview() const noexcept { return bitPreview; }
     const ml::KeyDetector& getKeyDetector() const noexcept { return keyDetector; }
 
     // ---- Format preview status ----
@@ -141,7 +143,7 @@ public:
     // ---- A/B: your master (A) vs a reference file (B) ----
     coach::ReferencePlayer& getReferencePlayer() noexcept   { return refPlayer; }
     void setListeningToReference (bool b) noexcept          { abWantB.store (b); }
-    /** B is wanted and a reference is loaded (what you hear). */
+    /** B is wanted and a reference is loaded (what you hear - except in an export, which is always A). */
     bool isListeningToReference() const noexcept            { return abWantB.load() && refPlayer.hasTrack(); }
     bool wantsReference() const noexcept                    { return abWantB.load(); }
     void setReferenceMatch (bool on) noexcept               { abMatch.store (on); }
@@ -150,7 +152,8 @@ public:
     float getReferenceMatchDb() const noexcept              { return abGainDb.load(); }
     /** Live bass statistics of the reference while it plays (same meter as your mix). */
     ml::BassImpactSnapshot getReferenceBassImpact() const noexcept { return refImpact.getSnapshot(); }
-    /** Loads the reference stored in the session (ui state) if there is one. Message thread. */
+    /** Makes the A/B player hold the reference stored in the session (ui state): loads it, or empties
+        the player when there is none or the file isn't on this computer. Message thread. */
     void restoreReferenceFromState();
 
     /** Resets integrated loudness, LRA, maxima and the coach statistics (applied on the audio thread). */
@@ -161,7 +164,9 @@ private:
     void performReset();
     void updateBandLayout();
     void processChunk (juce::AudioBuffer<float>& buffer, int start, int n, bool mono);
-    static void migrateLegacyParameters (juce::ValueTree& params);
+    /** Written into every saved state: 1 (or absent) = saved while DITHER was on by default. */
+    static constexpr int stateFormat = 2;
+    static void migrateLegacyParameters (juce::ValueTree& params, int savedFormat);
     /** A saved value that isn't a number (a damaged or hand-edited session) becomes the default. */
     void repairSavedValues (juce::ValueTree& params) const;
     /** A parameter at NaN (garbage automation from a host) goes back to its default: block start. */

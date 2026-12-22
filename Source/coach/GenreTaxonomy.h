@@ -4,8 +4,9 @@
 #include <map>
 #include <vector>
 
-/** The genre library: hundreds of genres and subgenres grouped by family, each with low-end and
-    loudness targets, a mastering note and reference artists.
+/** The genre library: hundreds of genres and subgenres in a few big families ("Hip-Hop & Rap",
+    "Rock & Metal"...), each split into two to four big groups, with low-end and loudness targets, a
+    mastering note and reference artists per genre.
 
     Every genre is an archetype profile (trap, plugg, drill, house, metal ...) adjusted by a few
     offsets (loudness, sub, low-end crest), so the numbers stay consistent between related styles.
@@ -16,23 +17,46 @@ namespace coach
 {
 struct GenreEntry
 {
-    juce::String name, family, section, group, archetype, note, refs;
+    juce::String name, family, group, style, archetype, note, refs;
     double loud = 0.0, sub = 0.0, crest = 0.0; // offsets from the archetype
     bool alias = false;                          // reuses a built-in preset unchanged
     GenreProfile profile;                        // ready to use (name, targets, tip)
 };
 
+/** Genres that belong together inside a group ("Plugg", "Drill"...): a caption over them. */
+struct GenreStyle
+{
+    juce::String name;
+    std::vector<int> entries; // indices into GenreLibrary::entries()
+};
+
+/** One of the big groups of a family ("Underground Rap", "House"...). */
 struct GenreGroup
 {
     juce::String name;
-    juce::String section;     // heading inside the family ("Underground", "Classic & regional"...), may be empty
-    std::vector<int> entries; // indices into GenreLibrary::entries()
+    std::vector<GenreStyle> styles;
+
+    int numEntries() const noexcept
+    {
+        int n = 0;
+        for (auto& s : styles)
+            n += (int) s.entries.size();
+        return n;
+    }
 };
 
 struct GenreFamily
 {
     juce::String name;
     std::vector<GenreGroup> groups;
+
+    int numEntries() const noexcept
+    {
+        int n = 0;
+        for (auto& g : groups)
+            n += g.numEntries();
+        return n;
+    }
 };
 
 class GenreLibrary
@@ -41,9 +65,9 @@ public:
     /** The embedded library, parsed once. */
     static const GenreLibrary& get();
 
-    /** Parses library text; several files are read in order. "FAMILY: name" opens a family (a name
-        used again continues the same family, so a family can span files), "SECTION: name" a heading
-        for the groups after it, "GROUP: name | archetype | note" a group, any other line a genre. */
+    /** Parses library text; several files are read in order. "FAMILY: name" opens a family and
+        "GROUP: name" a group in it (a name used again continues it, also in another file),
+        "STYLE: name | archetype | note" a style, any other line a genre. */
     static GenreLibrary parse (const juce::StringArray& files);
 
     const std::vector<GenreEntry>& entries() const noexcept { return all; }

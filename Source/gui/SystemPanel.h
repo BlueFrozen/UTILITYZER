@@ -3,9 +3,8 @@
 #include "Theme.h"
 #include "../system/SystemSecurity.h"
 
-/** "i" overlay: version, and Windows security as it concerns the plug-in - TPM 2.0 and Memory
-    integrity on this computer, the exploit mitigations of UTILITYZER's binary, and those of the
-    host process. Click outside, CLOSE or Esc to dismiss. */
+/** "i" overlay: version, the Windows security features UTILITYZER works with (TPM 2.0, Memory
+    integrity), and how this build is protected. Click outside, CLOSE or Esc to dismiss. */
 class SystemPanel : public juce::Component
 {
 public:
@@ -13,8 +12,8 @@ public:
 
     void open();
     void close();
-    /** Shows a given report instead of querying this computer (previews / snapshots). */
-    void openWith (const sys::SecurityReport& r);
+    /** Shows another build's facts (previews / snapshots). */
+    void openWith (const sys::BuildInfo& b);
 
     void paint (juce::Graphics&) override;
     void resized() override;
@@ -28,15 +27,12 @@ private:
     static float cardHeight (float width, const std::vector<Row>& rows, const juce::String& note);
     float paintCard (juce::Graphics& g, juce::Rectangle<float> area, const juce::String& title,
                      const std::vector<Row>& rows, const juce::String& note) const;
-    std::vector<Row> computerRows() const;
-    std::vector<Row> binaryRows() const;
-    std::vector<Row> hostRows() const;
-    juce::String computerNote() const;
-    juce::String binaryNote() const;
-    juce::String hostNote() const;
+    static std::vector<Row> rowsFor (const std::vector<sys::Fact>& facts);
+    juce::String windowsNote() const;
+    juce::String buildNote() const;
 
-    sys::SecurityReport report;
+    sys::BuildInfo build;
     juce::Rectangle<int> box;
-    juce::TextButton copyButton { "COPY REPORT" }, coreButton { "CORE ISOLATION" }, closeButton { "CLOSE" };
+    juce::TextButton copyButton { "COPY REPORT" }, closeButton { "CLOSE" };
     juce::String flashText;
 };

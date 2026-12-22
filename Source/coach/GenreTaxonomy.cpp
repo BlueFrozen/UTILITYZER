@@ -162,18 +162,31 @@ juce::StringArray archetypeIds()
 GenreLibrary GenreLibrary::parse (const juce::StringArray& files)
 {
     GenreLibrary lib;
-    struct GroupInfo { juce::String archetype, note; };
-    GroupInfo group;
-    juce::String section;
-    size_t fam = 0; // current family (index into lib.fams)
-    auto currentFamily = [&lib, &fam]() -> GenreFamily&
+    juce::String archetype, note; // the current style's, inherited by its genres
+    size_t fam = 0, grp = 0;      // the current family (in lib.fams) and group (in its groups)
+
+    // the entry called 'name' in a list of families / groups / styles, added if it isn't there yet
+    auto openIn = [] (auto& list, const juce::String& name)
+    {
+        for (size_t i = 0; i < list.size(); ++i)
+            if (list[i].name == name)
+                return i;
+        list.push_back ({});
+        list.back().name = name;
+        return list.size() - 1;
+    };
+    auto currentFamily = [&]() -> GenreFamily&
     {
         if (lib.fams.empty())
-        {
-            lib.fams.push_back ({ "Other", {} });
-            fam = 0;
-        }
+            fam = openIn (lib.fams, "Other");
         return lib.fams[fam];
+    };
+    auto currentGroup = [&]() -> GenreGroup&
+    {
+        auto& f = currentFamily();
+        if (f.groups.empty())
+            grp = openIn (f.groups, f.name);
+        return f.groups[grp];
     };
 
     for (const auto& text : files)
@@ -191,28 +204,26 @@ GenreLibrary GenreLibrary::parse (const juce::StringArray& files)
 
             if (line.startsWith ("FAMILY:"))
             {
-                const auto name = line.fromFirstOccurrenceOf ("FAMILY:", false, false).trim();
-                const auto it = std::find_if (lib.fams.begin(), lib.fams.end(), [&name] (const GenreFamily& f) { return f.name == name; });
-                fam = (size_t) std::distance (lib.fams.begin(), it);
-                if (it == lib.fams.end())
-                    lib.fams.push_back ({ name, {} });
-                group = {};
-                section = {};
-                continue;
-            }
-            if (line.startsWith ("SECTION:"))
-            {
-                section = line.fromFirstOccurrenceOf ("SECTION:", false, false).trim();
+                fam = openIn (lib.fams, line.fromFirstOccurrenceOf ("FAMILY:", false, false).trim());
+                grp = 0;
+                archetype = note = {};
                 continue;
             }
             if (line.startsWith ("GROUP:"))
             {
-                const auto f = splitFields (line.fromFirstOccurrenceOf ("GROUP:", false, false));
-                currentFamily().groups.push_back ({ f[0], section, {} });
-                group.archetype = f[1];
-                group.note = f[2];
-                if (group.archetype.isNotEmpty() && archetypeProfile (group.archetype) == nullptr)
-                    lib.issues.add ("unknown archetype '" + group.archetype + "' for group " + f[0]);
+                grp = openIn (currentFamily().groups, line.fromFirstOccurrenceOf ("GROUP:", false, false).trim());
+                archetype = note = {};
+                continue;
+            }
+            if (line.startsWith ("STYLE:"))
+            {
+                const auto f = splitFields (line.fromFirstOccurrenceOf ("STYLE:", false, false));
+                auto& g = currentGroup();
+                g.styles.push_back ({ f[0], {} });
+                archetype = f[1];
+                note = f[2];
+                if (archetype.isNotEmpty() && archetypeProfile (archetype) == nullptr)
+                    lib.issues.add ("unknown archetype '" + archetype + "' for style " + f[0]);
                 continue;
             }
 
@@ -226,14 +237,14 @@ GenreLibrary GenreLibrary::parse (const juce::StringArray& files)
                 lib.issues.add ("duplicate genre '" + e.name + "'");
                 continue;
             }
-            auto& family = currentFamily();
-            if (family.groups.empty())
-                family.groups.push_back ({ family.name, section, {} });
+            auto& group = currentGroup();
+            if (group.styles.empty())
+                group.styles.push_back ({ group.name, {} });
 
-            e.family = family.name;
-            e.section = family.groups.back().section;
-            e.group = family.groups.back().name;
-            e.archetype = f[1].isNotEmpty() ? f[1] : group.archetype;
+            e.family = currentFamily().name;
+            e.group = group.name;
+            e.style = group.styles.back().name;
+            e.archetype = f[1].isNotEmpty() ? f[1] : archetype;
             juce::StringArray offs;
             offs.addTokens (f[2], " \t", {});
             offs.removeEmptyStrings();
@@ -260,19 +271,22 @@ GenreLibrary GenreLibrary::parse (const juce::StringArray& files)
             if (base == nullptr)
                 continue;
 
-            e.profile = buildProfile (*base, e, group.note);
+            e.profile = buildProfile (*base, e, note);
             lib.byName[e.name.toLowerCase()] = (int) lib.all.size();
-            family.groups.back().entries.push_back ((int) lib.all.size());
+            group.styles.back().entries.push_back ((int) lib.all.size());
             lib.all.push_back (std::move (e));
         }
     }
 
-    // drop empty groups / families (e.g. a group whose entries all failed)
+    // drop what ended up empty (e.g. a style whose genres all failed)
+    auto drop = [] (auto& list, auto isEmpty) { list.erase (std::remove_if (list.begin(), list.end(), isEmpty), list.end()); };
     for (auto& f : lib.fams)
-        f.groups.erase (std::remove_if (f.groups.begin(), f.groups.end(), [] (const GenreGroup& g) { return g.entries.empty(); }),
-                        f.groups.end());
-    lib.fams.erase (std::remove_if (lib.fams.begin(), lib.fams.end(), [] (const GenreFamily& f) { return f.groups.empty(); }),
-                    lib.fams.end());
+    {
+        for (auto& g : f.groups)
+            drop (g.styles, [] (const GenreStyle& s) { return s.entries.empty(); });
+        drop (f.groups, [] (const GenreGroup& g) { return g.styles.empty(); });
+    }
+    drop (lib.fams, [] (const GenreFamily& f) { return f.groups.empty(); });
     return lib;
 }
 

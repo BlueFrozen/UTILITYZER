@@ -1,6 +1,6 @@
 # UTILITYZER genre library
 
-**652 genres and subgenres in 54 groups and 8 families**, built into the Feedback panel. Pick one from the Feedback panel's target menu (**Genre library > family > group > genre**; big families like Hip-Hop and Electronic are split into sections, e.g. *Hip-Hop > Underground & internet rap > Plugg family*) or as the genre tag when you add a reference song. Each genre has loudness and low-end targets, a mastering note, and reference artists to capture as references.
+**652 genres and subgenres in 8 families and 25 groups**, built into the Feedback panel. Click the Feedback panel's target, or the genre tag when you add a reference song, and the genre browser opens: the families on the left (*Hip-Hop & Rap*, *Rock & Metal*...), each family's two to four groups as tabs, and every genre of a group on one page. Type to search for a genre or an artist. Each genre has loudness and low-end targets, a mastering note, and reference artists to capture as references.
 
 > Every number here is an **informed estimate**, not a measurement of a song corpus: nobody publishes low-end statistics for niche genres. For exact targets, capture 3-5 real songs of the genre (see *Make references* below). UTILITYZER then judges your mix against their average and spread.
 
@@ -32,7 +32,7 @@ UTILITYZER helps with each step: **Bass Compare** shows bass vs mix, bass impact
    - **Audio file**: drop a WAV / AIFF / FLAC / MP3 / OGG you own (any OS).
    - **This track (DAW)**: play the song through UTILITYZER in your session.
 3. Set the **genre tag** (same tag = averaged into one target), name it and **SAVE REFERENCE**.
-4. In the target menu choose *your N '<tag>' references*, press RESET, play your mix and read **FEEDBACK** and **COMPARE**. To compare by ear, load the song's audio file into **A/B** and switch between A (your master) and B (the reference) at matched loudness.
+4. Click the target and pick your songs' average under *Your references*, press RESET, play your mix and read **FEEDBACK** and **COMPARE**. To compare by ear, load the song's audio file into **A/B** and switch between A (your master) and B (the reference) at matched loudness.
 
 When you A/B by ear, match loudness first: the A/B strip's **MATCH** turns the reference to your master's loudness. The Bass Room's **GENRES** view shows where your bass sits against every genre below, in energy and in loudness.
 
@@ -77,24 +77,26 @@ Archetypes (band levels are per-octave dB relative to 500 Hz-2 kHz on the mid si
 | trap | -9 to -6 | -4.5 to -1.5 | -3 to 1 | 3.5 to 7.5 | 7 to 14 | 3 to 10 |
 | trapmetal | -7 to -3.5 | -6 to -2.5 | -2.5 to 2 | 3 to 6.5 | 4 to 12 | 3 to 10 |
 
-The 13 original presets (EDM / Big Room / Future Bass, Hip-Hop / Trap, House / Techno, Drum & Bass / Dubstep, Pop, Rock / Metal, Acoustic / Jazz / Folk, Lo-fi / Chill, Rage, Digicore, Trap Metal, Psycore, Psybient) are archetypes too, and stay available under *Classic presets*. To change a genre, edit `Resources/Genres/genres_*.txt` and rebuild.
+The 13 original presets (EDM / Big Room / Future Bass, Hip-Hop / Trap, House / Techno, Drum & Bass / Dubstep, Pop, Rock / Metal, Acoustic / Jazz / Folk, Lo-fi / Chill, Rage, Digicore, Trap Metal, Psycore, Psybient) are archetypes too; the library has each of them under a genre's name (*Big room*, *Trap (Atlanta)*, *House*, *Rock*...), and sessions that use one keep working. To change a genre, edit `Resources/Genres/genres_*.txt` and rebuild.
 
 ## The genres
 
-| Family | Sections and groups |
+| Family | Groups |
 |---|---|
-| **Hip-Hop** (162) | *Underground & internet rap:* Rage & Opium · Plugg family · Jerk & UK underground · Sigilkore, hexD & crushed · Digicore & hyperpop · Cloud, emo & SoundCloud · Horrorcore, industrial & trap metal · Experimental & abstract · Global underground<br>*Trap, drill & phonk:* Trap styles & regional · Drill · Phonk<br>*Classic, regional & global:* Golden age & boom bap · West Coast · South · Midwest & East · Pop, melodic & party rap · Global hip-hop |
-| **Electronic** (170) | *Bass music:* Dubstep & bass · Drum & bass, jungle & breaks<br>*House & techno:* House · Techno<br>*Trance, psy & hard dance:* Trance · Psytrance · Hard dance<br>*UK garage & club:* Garage, grime & club<br>*Downtempo, ambient & internet:* Downtempo & trip hop · Synthwave & retro · Vaporwave & internet · Ambient & experimental |
-| **Pop, R&B & Soul** (53) | *Pop:* Pop · Asian pop<br>*R&B, soul & funk:* R&B · Soul & gospel · Funk & disco |
-| **Rock / Metal** (88) | Rock · Metal · Punk & hardcore |
-| **Latin & Caribbean** (56) | Reggaeton & Latin urban · Latin traditional & regional · Brazil · Caribbean |
-| **World** (62) | *Africa:* West Africa · Southern & East Africa<br>*Asia, Middle East & Europe:* South Asia · Middle East & North Africa · East & Southeast Asia · Europe (regional) |
-| **Jazz, Blues, Country & Folk** (43) | Jazz · Blues · Country · Folk |
-| **Classical & Film** (18) | Classical · Film, games & media |
+| **Hip-Hop & Rap** (162) | Underground Rap (48) · Trap, Drill & Phonk (46) · Classic Hip-Hop (43) · Rap Around the World (25) |
+| **Electronic & Dance** (170) | House (31) · Techno, Trance & Hard Dance (51) · Drum & Bass, Dubstep & Garage (48) · Chill, Ambient & Synthwave (40) |
+| **Pop, R&B & Soul** (53) | Pop (19) · K-Pop, J-Pop & Asian Pop (11) · R&B, Soul & Funk (23) |
+| **Rock & Metal** (88) | Rock (39) · Metal (30) · Punk & Hardcore (19) |
+| **Latin & Caribbean** (56) | Reggaeton & Urban (14) · Latin Classics (12) · Brazil (14) · Reggae & Caribbean (16) |
+| **Africa & World** (62) | Africa (30) · Middle East & Asia (21) · Europe (11) |
+| **Jazz, Blues & Country** (43) | Jazz & Blues (20) · Country & Folk (23) |
+| **Classical & Soundtrack** (18) | Classical (9) · Film, Games & Stage (9) |
 
-### Hip-Hop (162)
+A genre without a note of its own uses its style's (in `Resources/Genres/`).
 
-#### Underground & internet rap
+### Hip-Hop & Rap (162)
+
+#### Underground Rap
 
 **Rage & Opium**
 
@@ -105,7 +107,7 @@ The 13 original presets (EDM / Big Room / Future Bass, Hip-Hop / Trap, House / T
 | Maximalist rage | -6 to -3.5 | -5 to -1.5 | Everything is blown out on purpose: choose what distorts first (usually the 808 / drum bus), keep the snare transient and the vocal intelligible, and check the master on earbuds for fatigue. | OsamaSon, Che, Yung Fazo |
 | New jazz | -7 to -3.5 | -5.5 to -2 | Trap offshoot from the SoundCloud underground (a RateYourMusic tag); master it like rage. | - |
 
-**Plugg family**
+**Plugg**
 
 | Genre | Mix LUFS | Bass vs mix (LU) | Mastering note | Reference artists |
 |---|---|---|---|---|
@@ -171,7 +173,7 @@ The 13 original presets (EDM / Big Room / Future Bass, Hip-Hop / Trap, House / T
 | SoundCloud rap | -8 to -5 | -4 to -1 | The blown-out, distorted 2016-18 SoundCloud sound. | Lil Pump, Smokepurpp, Ski Mask the Slump God |
 | Ambient rap | -13 to -9 | -6.5 to -3.5 | Producer-driven ambient rap between idyllic electronica and glitch-hop. | cutspace, ian |
 
-**Horrorcore, industrial & trap metal**
+**Trap metal & horrorcore**
 
 | Genre | Mix LUFS | Bass vs mix (LU) | Mastering note | Reference artists |
 |---|---|---|---|---|
@@ -179,40 +181,9 @@ The 13 original presets (EDM / Big Room / Future Bass, Hip-Hop / Trap, House / T
 | Horrorcore | -11 to -8 | -7 to -3.5 | Horror-themed rap: dark samples, heavy kicks. | Gravediggaz, Brotha Lynch Hung, Esham, Insane Clown Posse |
 | Industrial hip-hop | -6 to -3.5 | -7 to -3 | Abrasive noise and harsh synths: decide what may clip and protect the vocal. | Death Grips, clipping., dälek |
 
-**Experimental & abstract**
+#### Trap, Drill & Phonk
 
-| Genre | Mix LUFS | Bass vs mix (LU) | Mastering note | Reference artists |
-|---|---|---|---|---|
-| Abstract hip-hop (sLUms, NY) | -13 to -10 | -7.5 to -4 | Dusty, loop-based and dynamic. | MIKE, Earl Sweatshirt, Navy Blue, Medhane |
-| Drumless rap | -14 to -11 | -8.5 to -5 | Loops without drums: very dynamic, nothing to limit hard. | Ka, Roc Marciano, Mach-Hommy |
-| Griselda-style grimy rap | -11 to -8 | -7 to -3.5 | - | Westside Gunn, Conway the Machine, Benny the Butcher |
-| Experimental hip-hop | -8 to -4 | -7 to -3 | - | JPEGMAFIA, Danny Brown, billy woods, Injury Reserve |
-| Nerdcore | -12 to -9 | -7.5 to -4 | - | MC Frontalot, MC Chris |
-
-**Global underground**
-
-| Genre | Mix LUFS | Bass vs mix (LU) | Mastering note | Reference artists |
-|---|---|---|---|---|
-| Grime | -8 to -5 | -5 to -2 | 140 BPM with sub bass and square-wave stabs: keep the sub clean and mono. | Wiley, Dizzee Rascal, Skepta, JME, Stormzy |
-| UK road rap | -10 to -7 | -4.5 to -1.5 | - | Giggs, Nines, Potter Payper |
-| Afroswing | -10 to -7 | -5 to -2 | - | J Hus, NSG, Not3s |
-| French rap (cloud, trap) | -9 to -6 | -4.5 to -1.5 | - | PNL, Ninho, SCH |
-| Deutschrap (trap) | -9 to -6 | -4.5 to -1.5 | - | Ufo361, Capital Bra, RAF Camora |
-| Italian trap | -9 to -6 | -4.5 to -1.5 | - | Sfera Ebbasta, Lazza, Tedua |
-| Spanish trap | -9 to -6 | -4.5 to -1.5 | - | Yung Beef |
-| Russian underground rap | -11 to -7 | -6 to -3 | - | Pharaoh, Boulevard Depo, OG Buda |
-| Polish rap | -9 to -6 | -4.5 to -1.5 | - | Taco Hemingway, Quebonafide |
-| Brazilian trap | -9 to -6 | -4.5 to -1.5 | - | Matuê, Teto |
-| Argentine trap & underground | -9 to -6 | -4.5 to -1.5 | - | Duki, Khea, SwaggerBoyz (AgusFortnite2008, Stiffy) |
-| Chinese underground rap | -9 to -6 | -4.5 to -1.5 | - | Bloodz Boi, Billionhappy, Jackzebra, Higher Brothers |
-| Thai underground rap | -9 to -6 | -4.5 to -1.5 | - | Illslick, Youngohm |
-| Japanese underground rap | -11 to -7 | -6 to -3 | - | KOHH, Jin Dogg |
-| Arabic trap | -9 to -6 | -4.5 to -1.5 | - | Wegz, Marwan Pablo, ElGrandeToto |
-| Canadian underground rap | -9 to -6 | -4.5 to -1.5 | - | Eric Reprid |
-
-#### Trap, drill & phonk
-
-**Trap styles & regional**
+**Trap**
 
 | Genre | Mix LUFS | Bass vs mix (LU) | Mastering note | Reference artists |
 |---|---|---|---|---|
@@ -273,9 +244,9 @@ The 13 original presets (EDM / Big Room / Future Bass, Hip-Hop / Trap, House / T
 | Dungeon rap | -7 to -4 | -5 to -1.5 | Dark, lo-fi proto-phonk from SpaceGhostPurrp's orbit. | SpaceGhostPurrp, Raider Klan |
 | Memphis rap (90s) | -13 to -10 | -7 to -3.5 | Four-track tape grit, hiss and crunch: keep it dynamic and don't brighten the hiss. | Three 6 Mafia, DJ Spanish Fly, Tommy Wright III, Project Pat |
 
-#### Classic, regional & global
+#### Classic Hip-Hop
 
-**Golden age & boom bap**
+**Boom bap & golden age**
 
 | Genre | Mix LUFS | Bass vs mix (LU) | Mastering note | Reference artists |
 |---|---|---|---|---|
@@ -305,7 +276,7 @@ The 13 original presets (EDM / Big Room / Future Bass, Hip-Hop / Trap, House / T
 | Ratchet (LA) | -8 to -5 | -4 to -1 | Minimal, clap-heavy West Coast club rap. | DJ Mustard, YG, Ty Dolla $ign |
 | Jerk rap (2000s LA) | -10 to -7 | -4.5 to -1.5 | Late-2000s LA jerkin' party rap: sparse, snap-accented beats and siren synths. | New Boyz, Audio Push |
 
-**South**
+**The South**
 
 | Genre | Mix LUFS | Bass vs mix (LU) | Mastering note | Reference artists |
 |---|---|---|---|---|
@@ -318,7 +289,7 @@ The 13 original presets (EDM / Big Room / Future Bass, Hip-Hop / Trap, House / T
 | Miami bass | -8 to -5 | -3.5 to -0.5 | Booming 808s at fast tempos: a huge sub that must stay clean. | 2 Live Crew, DJ Magic Mike |
 | Trap (2000s) | -9 to -6 | -4.5 to -1.5 | - | T.I., Gucci Mane, Young Jeezy |
 
-**Midwest & East**
+**Midwest**
 
 | Genre | Mix LUFS | Bass vs mix (LU) | Mastering note | Reference artists |
 |---|---|---|---|---|
@@ -326,7 +297,17 @@ The 13 original presets (EDM / Big Room / Future Bass, Hip-Hop / Trap, House / T
 | Detroit hip-hop (classic) | -11 to -8 | -7 to -3.5 | - | Slum Village, Royce da 5'9", Eminem |
 | Chicago hip-hop | -11 to -8 | -7 to -3.5 | - | Common, Kanye West (early), Lupe Fiasco |
 
-**Pop, melodic & party rap**
+**Abstract & experimental**
+
+| Genre | Mix LUFS | Bass vs mix (LU) | Mastering note | Reference artists |
+|---|---|---|---|---|
+| Abstract hip-hop (sLUms, NY) | -13 to -10 | -7.5 to -4 | Dusty, loop-based and dynamic. | MIKE, Earl Sweatshirt, Navy Blue, Medhane |
+| Drumless rap | -14 to -11 | -8.5 to -5 | Loops without drums: very dynamic, nothing to limit hard. | Ka, Roc Marciano, Mach-Hommy |
+| Griselda-style grimy rap | -11 to -8 | -7 to -3.5 | - | Westside Gunn, Conway the Machine, Benny the Butcher |
+| Experimental hip-hop | -8 to -4 | -7 to -3 | - | JPEGMAFIA, Danny Brown, billy woods, Injury Reserve |
+| Nerdcore | -12 to -9 | -7.5 to -4 | - | MC Frontalot, MC Chris |
+
+**Pop, melodic & club**
 
 | Genre | Mix LUFS | Bass vs mix (LU) | Mastering note | Reference artists |
 |---|---|---|---|---|
@@ -338,7 +319,30 @@ The 13 original presets (EDM / Big Room / Future Bass, Hip-Hop / Trap, House / T
 | Ringtone rap | -9 to -6 | -4.5 to -1.5 | - | Soulja Boy |
 | Hip house | -9 to -6 | -5.5 to -2.5 | - | Jungle Brothers, Tyree Cooper |
 
-**Global hip-hop**
+#### Rap Around the World
+
+**New school**
+
+| Genre | Mix LUFS | Bass vs mix (LU) | Mastering note | Reference artists |
+|---|---|---|---|---|
+| Grime | -8 to -5 | -5 to -2 | 140 BPM with sub bass and square-wave stabs: keep the sub clean and mono. | Wiley, Dizzee Rascal, Skepta, JME, Stormzy |
+| UK road rap | -10 to -7 | -4.5 to -1.5 | - | Giggs, Nines, Potter Payper |
+| Afroswing | -10 to -7 | -5 to -2 | - | J Hus, NSG, Not3s |
+| French rap (cloud, trap) | -9 to -6 | -4.5 to -1.5 | - | PNL, Ninho, SCH |
+| Deutschrap (trap) | -9 to -6 | -4.5 to -1.5 | - | Ufo361, Capital Bra, RAF Camora |
+| Italian trap | -9 to -6 | -4.5 to -1.5 | - | Sfera Ebbasta, Lazza, Tedua |
+| Spanish trap | -9 to -6 | -4.5 to -1.5 | - | Yung Beef |
+| Russian underground rap | -11 to -7 | -6 to -3 | - | Pharaoh, Boulevard Depo, OG Buda |
+| Polish rap | -9 to -6 | -4.5 to -1.5 | - | Taco Hemingway, Quebonafide |
+| Brazilian trap | -9 to -6 | -4.5 to -1.5 | - | Matuê, Teto |
+| Argentine trap & underground | -9 to -6 | -4.5 to -1.5 | - | Duki, Khea, SwaggerBoyz (AgusFortnite2008, Stiffy) |
+| Chinese underground rap | -9 to -6 | -4.5 to -1.5 | - | Bloodz Boi, Billionhappy, Jackzebra, Higher Brothers |
+| Thai underground rap | -9 to -6 | -4.5 to -1.5 | - | Illslick, Youngohm |
+| Japanese underground rap | -11 to -7 | -6 to -3 | - | KOHH, Jin Dogg |
+| Arabic trap | -9 to -6 | -4.5 to -1.5 | - | Wegz, Marwan Pablo, ElGrandeToto |
+| Canadian underground rap | -9 to -6 | -4.5 to -1.5 | - | Eric Reprid |
+
+**Classic**
 
 | Genre | Mix LUFS | Bass vs mix (LU) | Mastering note | Reference artists |
 |---|---|---|---|---|
@@ -352,60 +356,9 @@ The 13 original presets (EDM / Big Room / Future Bass, Hip-Hop / Trap, House / T
 | French rap (classic) | -11 to -8 | -7 to -3.5 | - | IAM, Suprême NTM, MC Solaar |
 | UK hip-hop | -11 to -8 | -7 to -3.5 | - | Roots Manuva, Jehst |
 
-Group notes (used when a genre has no note of its own) are in `Resources/Genres/`.
+### Electronic & Dance (170)
 
-### Electronic (170)
-
-#### Bass music
-
-**Dubstep & bass**
-
-| Genre | Mix LUFS | Bass vs mix (LU) | Mastering note | Reference artists |
-|---|---|---|---|---|
-| Dubstep (deep, UK) | -9 to -6 | -4 to -1 | Sub pressure first: keep the 40-60 Hz wobble clean and mono, leave space between hits. | Skream, Benga, Digital Mystikz, Kode9 |
-| Brostep | -7 to -4 | -5 to -2 | - | Skrillex, Excision, Zomboy |
-| Riddim | -7 to -4 | -4.5 to -1.5 | - | Subfiltronik |
-| Tearout | -7 to -4 | -5 to -2 | - | Marauda, Kompany |
-| Deathstep | -7 to -4 | -5 to -2 | - | - |
-| Colour bass | -8 to -5 | -5 to -2 | - | Chime |
-| Melodic dubstep | -8 to -5 | -5 to -2 | - | Seven Lions, Illenium, Said the Sky |
-| Wave | -12 to -8 | -5.5 to -2.5 | Atmospheric half-time bass music with lush pads. | Skeler, Kareful |
-| Midtempo bass | -8 to -5 | -5 to -2 | Dark, distorted bass around 100-110 BPM. | Rezz, 1788-L |
-| Glitch hop | -9 to -6 | -5 to -2 | - | The Glitch Mob, KOAN Sound |
-| Trap (EDM) | -8 to -5 | -4.5 to -1.5 | Festival trap: 808s and supersaws. | RL Grime, Baauer, Flosstradamus |
-| Future bass | -8 to -5 | -5 to -2 | - | Flume, San Holo, Illenium |
-| Hybrid trap | -7 to -4 | -5 to -2 | - | - |
-| UK bass | -8 to -5 | -5 to -2 | - | Joy Orbison, Pearson Sound |
-
-**Drum & bass, jungle & breaks**
-
-| Genre | Mix LUFS | Bass vs mix (LU) | Mastering note | Reference artists |
-|---|---|---|---|---|
-| Drum & bass | -8 to -5 | -5 to -2 | - | Andy C, Sub Focus, Chase & Status, Pendulum |
-| Liquid funk | -9 to -6 | -5.5 to -2.5 | - | High Contrast, Calibre, Netsky |
-| Neurofunk | -7 to -4 | -5 to -2 | Dense, distorted reese basses: keep the sub sine-like and mono under the mid-bass growl. | Noisia, Phace, Mefjus, Black Sun Empire |
-| Jump up | -7 to -4 | -4.5 to -1.5 | - | Hazard, Macky Gee, Kanine |
-| Dancefloor drum & bass | -7 to -4 | -5 to -2 | Drops commonly sit around -5 to -4 LUFS short-term; pushing further mostly adds distortion. | Sub Focus, Wilkinson, Dimension |
-| Techstep | -8 to -5 | -5 to -2 | - | Ed Rush & Optical, Bad Company |
-| Darkstep | -7 to -4 | -5 to -2 | - | - |
-| Halftime | -8 to -5 | -4.5 to -1.5 | Half-time feel at drum & bass tempo. | Ivy Lab, Alix Perez |
-| Jungle | -9 to -6 | -4.5 to -1.5 | Chopped amen breaks and ragga basses: keep the break transients alive, don't over-limit. | Goldie, Congo Natty, Shy FX, Remarc |
-| Ragga jungle | -9 to -6 | -4.5 to -1.5 | - | Congo Natty, Shy FX |
-| Atmospheric drum & bass | -10 to -7 | -5.5 to -2.5 | - | LTJ Bukem, PFM |
-| Drumfunk | -9 to -6 | -5 to -2 | - | Paradox, Seba |
-| Sambass | -8 to -5 | -5 to -2 | - | DJ Marky, XRS |
-| Crossbreed | -5 to -3.5 | -5 to -2 | Drum & bass crossed with hardcore. | - |
-| Breakcore | -6 to -3.5 | -5 to -2 | Shredded amen breaks at extreme speed; loud and abrasive by design. | Venetian Snares, Sewerslvt |
-| Footwork jungle (breakcore) | -7 to -4 | -5 to -2 | Fractured rave breakbeats fused with Chicago footwork and jungle bass. | Oyubi, Bønehead |
-| Digital hardcore | -5 to -3.5 | -5 to -2 | - | Atari Teenage Riot, Alec Empire |
-| Breakbeat | -9 to -6 | -5 to -2 | - | Plump DJs, Stanton Warriors |
-| Big beat | -9 to -6 | -5 to -2 | - | The Chemical Brothers, Fatboy Slim, The Prodigy |
-| Florida breaks | -8 to -5 | -5 to -2 | - | DJ Icey |
-| Electro | -9 to -6 | -5.5 to -2.5 | - | Cybotron, Drexciya, Egyptian Lover |
-
-#### House & techno
-
-**House**
+#### House
 
 | Genre | Mix LUFS | Bass vs mix (LU) | Mastering note | Reference artists |
 |---|---|---|---|---|
@@ -441,6 +394,8 @@ Group notes (used when a genre has no note of its own) are in `Resources/Genres/
 | Hi-NRG | -10 to -7 | -7 to -3.5 | - | - |
 | Eurobeat | -8 to -5 | -5 to -2 | - | - |
 
+#### Techno, Trance & Hard Dance
+
 **Techno**
 
 | Genre | Mix LUFS | Bass vs mix (LU) | Mastering note | Reference artists |
@@ -460,8 +415,6 @@ Group notes (used when a genre has no note of its own) are in `Resources/Genres/
 | Ambient techno | -20 to -12 | -12 to -5 | - | Gas, The Orb |
 | EBM | -8 to -5.5 | -8 to -4.5 | - | Front 242, DAF, Nitzer Ebb |
 | Electroclash | -9 to -6 | -5.5 to -2.5 | - | Fischerspooner, Miss Kittin & The Hacker |
-
-#### Trance, psy & hard dance
 
 **Trance**
 
@@ -514,9 +467,54 @@ Group notes (used when a genre has no note of its own) are in `Resources/Genres/
 | Hardbass | -5 to -3.5 | -5 to -2 | - | - |
 | Funkot | -5 to -3.5 | -5 to -2 | Indonesian funky house / hardcore. | - |
 
-#### UK garage & club
+#### Drum & Bass, Dubstep & Garage
 
-**Garage, grime & club**
+**Drum & bass, jungle & breaks**
+
+| Genre | Mix LUFS | Bass vs mix (LU) | Mastering note | Reference artists |
+|---|---|---|---|---|
+| Drum & bass | -8 to -5 | -5 to -2 | - | Andy C, Sub Focus, Chase & Status, Pendulum |
+| Liquid funk | -9 to -6 | -5.5 to -2.5 | - | High Contrast, Calibre, Netsky |
+| Neurofunk | -7 to -4 | -5 to -2 | Dense, distorted reese basses: keep the sub sine-like and mono under the mid-bass growl. | Noisia, Phace, Mefjus, Black Sun Empire |
+| Jump up | -7 to -4 | -4.5 to -1.5 | - | Hazard, Macky Gee, Kanine |
+| Dancefloor drum & bass | -7 to -4 | -5 to -2 | Drops commonly sit around -5 to -4 LUFS short-term; pushing further mostly adds distortion. | Sub Focus, Wilkinson, Dimension |
+| Techstep | -8 to -5 | -5 to -2 | - | Ed Rush & Optical, Bad Company |
+| Darkstep | -7 to -4 | -5 to -2 | - | - |
+| Halftime | -8 to -5 | -4.5 to -1.5 | Half-time feel at drum & bass tempo. | Ivy Lab, Alix Perez |
+| Jungle | -9 to -6 | -4.5 to -1.5 | Chopped amen breaks and ragga basses: keep the break transients alive, don't over-limit. | Goldie, Congo Natty, Shy FX, Remarc |
+| Ragga jungle | -9 to -6 | -4.5 to -1.5 | - | Congo Natty, Shy FX |
+| Atmospheric drum & bass | -10 to -7 | -5.5 to -2.5 | - | LTJ Bukem, PFM |
+| Drumfunk | -9 to -6 | -5 to -2 | - | Paradox, Seba |
+| Sambass | -8 to -5 | -5 to -2 | - | DJ Marky, XRS |
+| Crossbreed | -5 to -3.5 | -5 to -2 | Drum & bass crossed with hardcore. | - |
+| Breakcore | -6 to -3.5 | -5 to -2 | Shredded amen breaks at extreme speed; loud and abrasive by design. | Venetian Snares, Sewerslvt |
+| Footwork jungle (breakcore) | -7 to -4 | -5 to -2 | Fractured rave breakbeats fused with Chicago footwork and jungle bass. | Oyubi, Bønehead |
+| Digital hardcore | -5 to -3.5 | -5 to -2 | - | Atari Teenage Riot, Alec Empire |
+| Breakbeat | -9 to -6 | -5 to -2 | - | Plump DJs, Stanton Warriors |
+| Big beat | -9 to -6 | -5 to -2 | - | The Chemical Brothers, Fatboy Slim, The Prodigy |
+| Florida breaks | -8 to -5 | -5 to -2 | - | DJ Icey |
+| Electro | -9 to -6 | -5.5 to -2.5 | - | Cybotron, Drexciya, Egyptian Lover |
+
+**Dubstep & bass**
+
+| Genre | Mix LUFS | Bass vs mix (LU) | Mastering note | Reference artists |
+|---|---|---|---|---|
+| Dubstep (deep, UK) | -9 to -6 | -4 to -1 | Sub pressure first: keep the 40-60 Hz wobble clean and mono, leave space between hits. | Skream, Benga, Digital Mystikz, Kode9 |
+| Brostep | -7 to -4 | -5 to -2 | - | Skrillex, Excision, Zomboy |
+| Riddim | -7 to -4 | -4.5 to -1.5 | - | Subfiltronik |
+| Tearout | -7 to -4 | -5 to -2 | - | Marauda, Kompany |
+| Deathstep | -7 to -4 | -5 to -2 | - | - |
+| Colour bass | -8 to -5 | -5 to -2 | - | Chime |
+| Melodic dubstep | -8 to -5 | -5 to -2 | - | Seven Lions, Illenium, Said the Sky |
+| Wave | -12 to -8 | -5.5 to -2.5 | Atmospheric half-time bass music with lush pads. | Skeler, Kareful |
+| Midtempo bass | -8 to -5 | -5 to -2 | Dark, distorted bass around 100-110 BPM. | Rezz, 1788-L |
+| Glitch hop | -9 to -6 | -5 to -2 | - | The Glitch Mob, KOAN Sound |
+| Trap (EDM) | -8 to -5 | -4.5 to -1.5 | Festival trap: 808s and supersaws. | RL Grime, Baauer, Flosstradamus |
+| Future bass | -8 to -5 | -5 to -2 | - | Flume, San Holo, Illenium |
+| Hybrid trap | -7 to -4 | -5 to -2 | - | - |
+| UK bass | -8 to -5 | -5 to -2 | - | Joy Orbison, Pearson Sound |
+
+**Garage & club**
 
 | Genre | Mix LUFS | Bass vs mix (LU) | Mastering note | Reference artists |
 |---|---|---|---|---|
@@ -534,7 +532,7 @@ Group notes (used when a genre has no note of its own) are in `Resources/Genres/
 | Deconstructed club | -7 to -3.5 | -7 to -3 | Dance music taken apart into abstract, textural sound design. | Arca, Lotic |
 | Asian diasporic club | -8 to -5 | -5 to -2 | Network of queer and working-class Asian club micro-genres. | Bootleg KTV |
 
-#### Downtempo, ambient & internet
+#### Chill, Ambient & Synthwave
 
 **Downtempo & trip hop**
 
@@ -553,7 +551,21 @@ Group notes (used when a genre has no note of its own) are in `Resources/Genres/
 | Electronica | -10 to -7 | -7 to -3.5 | - | - |
 | Plunderphonics | -14 to -10 | -8 to -4 | - | The Avalanches, John Oswald |
 
-**Synthwave & retro**
+**Ambient**
+
+| Genre | Mix LUFS | Bass vs mix (LU) | Mastering note | Reference artists |
+|---|---|---|---|---|
+| Ambient | -20 to -12 | -12 to -5 | - | Brian Eno, Stars of the Lid |
+| Dark ambient | -20 to -12 | -12 to -5 | - | Lustmord |
+| Drone | -20 to -12 | -11.5 to -4.5 | - | Eliane Radigue |
+| New age | -20 to -12 | -12 to -5 | - | - |
+| Space ambient | -20 to -12 | -12 to -5 | - | - |
+| Dungeon synth | -20 to -12 | -12 to -5 | Lo-fi synthesizer music with medieval-fantasy moods. | Mortiis, Erang |
+| Noise | -7 to -3.5 | -7 to -3 | - | Merzbow, Wolf Eyes |
+| Industrial | -8 to -5.5 | -8 to -4.5 | - | Throbbing Gristle, Nine Inch Nails, Ministry |
+| Musique concrète | -23 to -14 | -14 to -7 | - | - |
+
+**Synthwave**
 
 | Genre | Mix LUFS | Bass vs mix (LU) | Mastering note | Reference artists |
 |---|---|---|---|---|
@@ -582,27 +594,9 @@ Group notes (used when a genre has no note of its own) are in `Resources/Genres/
 | Sped up | -7 to -3.5 | -7 to -3 | - | - |
 | Slowed + reverb | -15 to -11 | -8 to -4 | Slowed edits move the low end down in pitch: check the sub after slowing. | - |
 
-**Ambient & experimental**
-
-| Genre | Mix LUFS | Bass vs mix (LU) | Mastering note | Reference artists |
-|---|---|---|---|---|
-| Ambient | -20 to -12 | -12 to -5 | - | Brian Eno, Stars of the Lid |
-| Dark ambient | -20 to -12 | -12 to -5 | - | Lustmord |
-| Drone | -20 to -12 | -11.5 to -4.5 | - | Eliane Radigue |
-| New age | -20 to -12 | -12 to -5 | - | - |
-| Space ambient | -20 to -12 | -12 to -5 | - | - |
-| Dungeon synth | -20 to -12 | -12 to -5 | Lo-fi synthesizer music with medieval-fantasy moods. | Mortiis, Erang |
-| Noise | -7 to -3.5 | -7 to -3 | - | Merzbow, Wolf Eyes |
-| Industrial | -8 to -5.5 | -8 to -4.5 | - | Throbbing Gristle, Nine Inch Nails, Ministry |
-| Musique concrète | -23 to -14 | -14 to -7 | - | - |
-
-Group notes (used when a genre has no note of its own) are in `Resources/Genres/`.
-
 ### Pop, R&B & Soul (53)
 
 #### Pop
-
-**Pop**
 
 | Genre | Mix LUFS | Bass vs mix (LU) | Mastering note | Reference artists |
 |---|---|---|---|---|
@@ -626,7 +620,7 @@ Group notes (used when a genre has no note of its own) are in `Resources/Genres/
 | Christian pop (CCM) | -11 to -8 | -7 to -3.5 | - | - |
 | Eclectic new indie | -11 to -8 | -9 to -5 | Guitar-driven alternative blending pop-punk and bedroom acoustic with hip-hop trends such as jerk (SoundCloud 2026). | crayon, Bunii, aeter, yiru |
 
-**Asian pop**
+#### K-Pop, J-Pop & Asian Pop
 
 | Genre | Mix LUFS | Bass vs mix (LU) | Mastering note | Reference artists |
 |---|---|---|---|---|
@@ -642,7 +636,7 @@ Group notes (used when a genre has no note of its own) are in `Resources/Genres/
 | P-pop | -10 to -7 | -7 to -3.5 | - | - |
 | V-pop | -10 to -7 | -7 to -3.5 | - | - |
 
-#### R&B, soul & funk
+#### R&B, Soul & Funk
 
 **R&B**
 
@@ -682,11 +676,9 @@ Group notes (used when a genre has no note of its own) are in `Resources/Genres/
 | Electro-funk | -12 to -9 | -6.5 to -3 | - | Zapp & Roger |
 | Modern funk | -12 to -9 | -6.5 to -3 | - | Dâm-Funk, Chromeo |
 
-Group notes (used when a genre has no note of its own) are in `Resources/Genres/`.
+### Rock & Metal (88)
 
-### Rock / Metal (88)
-
-**Rock**
+#### Rock
 
 | Genre | Mix LUFS | Bass vs mix (LU) | Mastering note | Reference artists |
 |---|---|---|---|---|
@@ -730,7 +722,7 @@ Group notes (used when a genre has no note of its own) are in `Resources/Genres/
 | Visual kei | -10 to -7 | -9 to -5 | - | - |
 | Latin rock | -10 to -7 | -9 to -5 | - | Soda Stereo, Maná |
 
-**Metal**
+#### Metal
 
 | Genre | Mix LUFS | Bass vs mix (LU) | Mastering note | Reference artists |
 |---|---|---|---|---|
@@ -765,7 +757,7 @@ Group notes (used when a genre has no note of its own) are in `Resources/Genres/
 | Post-metal | -9 to -6.5 | -8 to -4.5 | - | Isis, Neurosis |
 | Kawaii metal | -7 to -4.5 | -8 to -4.5 | - | BABYMETAL |
 
-**Punk & hardcore**
+#### Punk & Hardcore
 
 | Genre | Mix LUFS | Bass vs mix (LU) | Mastering note | Reference artists |
 |---|---|---|---|---|
@@ -789,11 +781,9 @@ Group notes (used when a genre has no note of its own) are in `Resources/Genres/
 | Anarcho-punk | -10 to -7 | -9 to -5 | - | Crass |
 | Egg punk | -11 to -8 | -9.5 to -5.5 | Lo-fi, wiry 2020s punk. | Coneheads |
 
-Group notes (used when a genre has no note of its own) are in `Resources/Genres/`.
-
 ### Latin & Caribbean (56)
 
-**Reggaeton & Latin urban**
+#### Reggaeton & Urban
 
 | Genre | Mix LUFS | Bass vs mix (LU) | Mastering note | Reference artists |
 |---|---|---|---|---|
@@ -812,7 +802,7 @@ Group notes (used when a genre has no note of its own) are in `Resources/Genres/
 | Mambo (Dominican urban) | -7 to -4 | -5 to -2 | - | - |
 | Latin pop | -9 to -6 | -5 to -2 | - | Shakira, Enrique Iglesias |
 
-**Latin traditional & regional**
+#### Latin Classics
 
 | Genre | Mix LUFS | Bass vs mix (LU) | Mastering note | Reference artists |
 |---|---|---|---|---|
@@ -829,7 +819,7 @@ Group notes (used when a genre has no note of its own) are in `Resources/Genres/
 | Tango | -16 to -11 | -12 to -6 | - | Astor Piazzolla, Carlos Gardel |
 | Bolero | -16 to -11 | -12 to -6 | - | - |
 
-**Brazil**
+#### Brazil
 
 | Genre | Mix LUFS | Bass vs mix (LU) | Mastering note | Reference artists |
 |---|---|---|---|---|
@@ -848,7 +838,7 @@ Group notes (used when a genre has no note of its own) are in `Resources/Genres/
 | MPB | -16 to -11 | -12 to -6 | - | Caetano Veloso, Gilberto Gil |
 | Bossa nova | -17 to -12 | -12.5 to -6.5 | - | João Gilberto, Antônio Carlos Jobim |
 
-**Caribbean**
+#### Reggae & Caribbean
 
 | Genre | Mix LUFS | Bass vs mix (LU) | Mastering note | Reference artists |
 |---|---|---|---|---|
@@ -869,9 +859,7 @@ Group notes (used when a genre has no note of its own) are in `Resources/Genres/
 | Zouk | -10 to -7 | -5.5 to -2.5 | - | Kassav' |
 | Bouyon | -7 to -4 | -5 to -2 | - | - |
 
-Group notes (used when a genre has no note of its own) are in `Resources/Genres/`.
-
-### World (62)
+### Africa & World (62)
 
 #### Africa
 
@@ -891,7 +879,7 @@ Group notes (used when a genre has no note of its own) are in `Resources/Genres/
 | Coupé-décalé | -9 to -6 | -5 to -2 | - | - |
 | Afro trap | -9 to -6 | -4.5 to -1.5 | - | MHD |
 
-**Southern & East Africa**
+**South & East Africa**
 
 | Genre | Mix LUFS | Bass vs mix (LU) | Mastering note | Reference artists |
 |---|---|---|---|---|
@@ -915,18 +903,7 @@ Group notes (used when a genre has no note of its own) are in `Resources/Genres/
 | Ethio-jazz | -16 to -11 | -12 to -6 | - | Mulatu Astatke |
 | Desert blues | -16 to -11 | -12 to -6 | - | Tinariwen |
 
-#### Asia, Middle East & Europe
-
-**South Asia**
-
-| Genre | Mix LUFS | Bass vs mix (LU) | Mastering note | Reference artists |
-|---|---|---|---|---|
-| Bollywood (filmi) | -10 to -7 | -7 to -3.5 | - | A. R. Rahman, Pritam |
-| Bhangra | -8 to -5 | -4.5 to -1.5 | Dhol-driven Punjabi dance music. | Panjabi MC, Diljit Dosanjh |
-| Punjabi pop | -10 to -7 | -6.5 to -3 | - | Diljit Dosanjh, AP Dhillon |
-| Hindustani classical | -23 to -14 | -14 to -7 | - | - |
-| Carnatic | -23 to -14 | -14 to -7 | - | - |
-| Qawwali | -16 to -11 | -12 to -6 | - | Nusrat Fateh Ali Khan |
+#### Middle East & Asia
 
 **Middle East & North Africa**
 
@@ -944,6 +921,17 @@ Group notes (used when a genre has no note of its own) are in `Resources/Genres/
 | Persian pop | -10 to -7 | -7 to -3.5 | - | - |
 | Mizrahi | -10 to -7 | -7 to -3.5 | - | - |
 
+**South Asia**
+
+| Genre | Mix LUFS | Bass vs mix (LU) | Mastering note | Reference artists |
+|---|---|---|---|---|
+| Bollywood (filmi) | -10 to -7 | -7 to -3.5 | - | A. R. Rahman, Pritam |
+| Bhangra | -8 to -5 | -4.5 to -1.5 | Dhol-driven Punjabi dance music. | Panjabi MC, Diljit Dosanjh |
+| Punjabi pop | -10 to -7 | -6.5 to -3 | - | Diljit Dosanjh, AP Dhillon |
+| Hindustani classical | -23 to -14 | -14 to -7 | - | - |
+| Carnatic | -23 to -14 | -14 to -7 | - | - |
+| Qawwali | -16 to -11 | -12 to -6 | - | Nusrat Fateh Ali Khan |
+
 **East & Southeast Asia**
 
 | Genre | Mix LUFS | Bass vs mix (LU) | Mastering note | Reference artists |
@@ -953,7 +941,7 @@ Group notes (used when a genre has no note of its own) are in `Resources/Genres/
 | Dangdut | -11 to -8 | -7 to -3.5 | - | - |
 | Dangdut koplo | -8 to -5 | -5 to -2 | - | - |
 
-**Europe (regional)**
+#### Europe
 
 | Genre | Mix LUFS | Bass vs mix (LU) | Mastering note | Reference artists |
 |---|---|---|---|---|
@@ -969,9 +957,9 @@ Group notes (used when a genre has no note of its own) are in `Resources/Genres/
 | Klezmer | -16 to -11 | -12 to -6 | - | - |
 | Polka | -16 to -11 | -12 to -6 | - | - |
 
-Group notes (used when a genre has no note of its own) are in `Resources/Genres/`.
+### Jazz, Blues & Country (43)
 
-### Jazz, Blues, Country & Folk (43)
+#### Jazz & Blues
 
 **Jazz**
 
@@ -1002,6 +990,8 @@ Group notes (used when a genre has no note of its own) are in `Resources/Genres/
 | Electric blues | -12 to -9 | -9 to -5 | - | B.B. King, Buddy Guy |
 | Texas blues | -12 to -9 | -9 to -5 | - | Stevie Ray Vaughan |
 | Soul blues | -13 to -10 | -6.5 to -3 | - | - |
+
+#### Country & Folk
 
 **Country**
 
@@ -1036,11 +1026,9 @@ Group notes (used when a genre has no note of its own) are in `Resources/Genres/
 | Nordic folk | -16 to -11 | -12 to -6 | - | - |
 | Appalachian folk | -16 to -11 | -12 to -6 | - | - |
 
-Group notes (used when a genre has no note of its own) are in `Resources/Genres/`.
+### Classical & Soundtrack (18)
 
-### Classical & Film (18)
-
-**Classical**
+#### Classical
 
 | Genre | Mix LUFS | Bass vs mix (LU) | Mastering note | Reference artists |
 |---|---|---|---|---|
@@ -1054,7 +1042,7 @@ Group notes (used when a genre has no note of its own) are in `Resources/Genres/
 | Contemporary classical | -23 to -14 | -14 to -7 | - | - |
 | Neoclassical (modern) | -19 to -10 | -13 to -6 | - | Ólafur Arnalds, Nils Frahm, Max Richter |
 
-**Film, games & media**
+#### Film, Games & Stage
 
 | Genre | Mix LUFS | Bass vs mix (LU) | Mastering note | Reference artists |
 |---|---|---|---|---|
@@ -1067,8 +1055,6 @@ Group notes (used when a genre has no note of its own) are in `Resources/Genres/
 | Spoken word | -17 to -8 | -14 to -7 | - | - |
 | Children's music | -12 to -9 | -7.5 to -4 | - | - |
 | Meditation & sound healing | -22 to -14 | -12 to -5 | - | - |
-
-Group notes (used when a genre has no note of its own) are in `Resources/Genres/`.
 
 ## Sources
 

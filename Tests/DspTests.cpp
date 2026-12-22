@@ -122,12 +122,12 @@ static std::unique_ptr<ml::LoudnessMeter> runSineSegments (const std::vector<Seg
 static int dumpGenres (const juce::File& out)
 {
     juce::StringArray rows;
-    rows.add ("family\tsection\tgroup\tname\tarchetype\tloud\tsub\tcrest\tmixLo\tmixHi\tb2mLo\tb2mHi\tsubLo\tsubHi\tnote\trefs\ttip");
+    rows.add ("family\tgroup\tstyle\tname\tarchetype\tloud\tsub\tcrest\tmixLo\tmixHi\tb2mLo\tb2mHi\tsubLo\tsubHi\tnote\trefs\ttip");
     auto n = [] (double v) { return juce::String (v, 1); };
     for (auto& e : coach::GenreLibrary::get().entries())
     {
         const auto& p = e.profile;
-        rows.add (juce::StringArray { e.family, e.section, e.group, e.name, e.archetype, n (e.loud), n (e.sub), n (e.crest),
+        rows.add (juce::StringArray { e.family, e.group, e.style, e.name, e.archetype, n (e.loud), n (e.sub), n (e.crest),
                                       n (p.bass.mixLufs.lo), n (p.bass.mixLufs.hi), n (p.bass.bassToMix.lo), n (p.bass.bassToMix.hi),
                                       n (p.sub.lo), n (p.sub.hi), e.note, e.refs, p.tip }.joinIntoString ("\t"));
     }
@@ -1559,33 +1559,59 @@ int main (int argc, char** argv)
             std::printf ("      problem: %s\n", p.toRawUTF8());
         check (lib.problems().isEmpty(), "Genres: library parses without problems", lib.problems().size(), 0, 0);
 
-        int families = (int) lib.families().size(), groups = 0;
+        int families = (int) lib.families().size(), groups = 0, most = 0, listed = 0;
         for (auto& f : lib.families())
+        {
             groups += (int) f.groups.size();
+            most = juce::jmax (most, (int) f.groups.size());
+            listed += f.numEntries();
+        }
         std::printf ("      %d genres in %d groups, %d families\n", (int) lib.entries().size(), groups, families);
         check (lib.entries().size() >= 500, "Genres: at least 500 genres and subgenres", (double) lib.entries().size(), 500, 0);
         check (families == 8, "Genres: grouped into 8 broad families", families, 8, 0);
+        check (most <= 4 && groups <= 26, "Genres: a family has at most four big groups", most, 4, 0);
+        check (listed == (int) lib.entries().size(), "Genres: every genre is listed in a family", listed, (double) lib.entries().size(), 0);
         {
-            // underground rap sits inside Hip-Hop, punk and hardcore inside Rock / Metal (and every family
-            // is listed once, even when its groups come from several files)
-            auto in = [&lib] (const char* genre, const char* family, const char* section)
+            auto in = [&lib] (const char* genre, const char* family, const char* group, const char* style)
             {
                 const auto* e = lib.find (genre);
-                return e != nullptr && e->family == family && e->section == section;
+                const bool ok = e != nullptr && e->family == family && e->group == group && e->style == style;
+                if (! ok)
+                    std::printf ("      %s is in %s\n", genre,
+                                 e != nullptr ? (e->family + " > " + e->group + " > " + e->style).toRawUTF8() : "nothing");
+                return ok;
             };
             juce::StringArray names;
             for (auto& f : lib.families())
                 names.add (f.name);
-            const bool ok = in ("Rage", "Hip-Hop", "Underground & internet rap") && in ("Plugg", "Hip-Hop", "Underground & internet rap")
-                            && in ("UK drill", "Hip-Hop", "Trap, drill & phonk") && in ("Boom bap", "Hip-Hop", "Classic, regional & global")
-                            && lib.find ("Hardcore punk") != nullptr && lib.find ("Hardcore punk")->family == "Rock / Metal"
-                            && lib.find ("Punk rock") != nullptr && lib.find ("Punk rock")->family == "Rock / Metal"
-                            && in ("Deep house", "Electronic", "House & techno") && in ("Vaporwave", "Electronic", "Downtempo, ambient & internet")
-                            && names.joinIntoString ("|") == "Hip-Hop|Electronic|Pop, R&B & Soul|Rock / Metal|Latin & Caribbean|World|"
-                                                            "Jazz, Blues, Country & Folk|Classical & Film";
-            check (ok, "Genres: underground rap under Hip-Hop, punk/hardcore under Rock / Metal", ok ? 1 : 0, 1, 0);
+            const bool ok = in ("Rage", "Hip-Hop & Rap", "Underground Rap", "Rage & Opium")
+                            && in ("Plugg", "Hip-Hop & Rap", "Underground Rap", "Plugg")
+                            && in ("UK drill", "Hip-Hop & Rap", "Trap, Drill & Phonk", "Drill")
+                            && in ("Boom bap", "Hip-Hop & Rap", "Classic Hip-Hop", "Boom bap & golden age")
+                            && in ("Hardcore punk", "Rock & Metal", "Punk & Hardcore", "Punk & hardcore")
+                            && in ("Death metal", "Rock & Metal", "Metal", "Metal")
+                            && in ("Deep house", "Electronic & Dance", "House", "House")
+                            && in ("Vaporwave", "Electronic & Dance", "Chill, Ambient & Synthwave", "Vaporwave & internet")
+                            && names.joinIntoString ("|") == "Hip-Hop & Rap|Electronic & Dance|Pop, R&B & Soul|Rock & Metal|Latin & Caribbean|"
+                                                            "Africa & World|Jazz, Blues & Country|Classical & Soundtrack";
+            check (ok, "Genres: rap under Hip-Hop & Rap, punk and metal under Rock & Metal", ok ? 1 : 0, 1, 0);
             if (! ok)
                 std::printf ("      families: %s\n", names.joinIntoString (" | ").toRawUTF8());
+        }
+        {
+            // the reader: names used again continue their group (also in another file), lines without a
+            // heading, unknown archetypes, duplicates, styles that end up empty
+            const auto t = coach::GenreLibrary::parse ({ "Loose | trap\nFAMILY: A\nGROUP: One\nSTYLE: S | trap | note\nX\nY | house\nSTYLE: Empty | trap\n",
+                                                         "FAMILY: B\nGROUP: Two\nZ | nonsense\nW | trap\nFAMILY: A\nGROUP: One\nSTYLE: T | drill\nV\nx | trap\n" });
+            const auto& f = t.families();
+            const bool ok = f.size() == 3 && f[0].name == "Other" && f[1].name == "A" && f[1].groups.size() == 1
+                            && f[1].groups[0].styles.size() == 2 && f[1].groups[0].styles[1].name == "T" && f[1].numEntries() == 3
+                            && f[2].groups[0].styles.size() == 1 && f[2].numEntries() == 1
+                            && t.find ("x")->archetype == "trap" && t.find ("y")->archetype == "house" && t.find ("v")->archetype == "drill"
+                            && t.find ("w")->style == "Two" && t.find ("z") == nullptr && t.problems().size() == 2;
+            check (ok, "Genres: the reader merges, inherits and reports", ok ? 1 : 0, 1, 0);
+            if (! ok)
+                std::printf ("      problems: %s\n", t.problems().joinIntoString ("; ").toRawUTF8());
         }
 
         const char* underground[] = { "Rage", "Opium sound", "Plugg", "PluggnB", "Dark plugg (DMV, evil plugg)",
@@ -1884,16 +1910,18 @@ int main (int argc, char** argv)
     // ---------------------------------------------------------------------------------------
     std::printf ("\n-- system & security --\n");
     {
-        const auto here = sys::querySecurity();
+        const auto here = sys::thisBuild();
+        const auto hereText = sys::reportText (here, "UTILITYZER 1.0.0 by AudioColor");
 #if JUCE_WINDOWS
-        check (here.windows && here.kernelDriver == sys::Tri::no, "Security: Windows report, no kernel driver", here.windows ? 1 : 0, 1, 0);
+        check (here.windows && hereText.contains ("TPM 2.0: supported"), "Security: this Windows build states what it supports", here.windows ? 1 : 0, 1, 0);
 #else
-        check (! here.windows && sys::reportText (here, "UTILITYZER 1.0.0 by AudioColor").contains ("Windows features"),
+        check (! here.windows && hereText.contains ("Windows features") && hereText.contains ("Kernel drivers: none"),
                "Security: non-Windows report explains TPM / HVCI are Windows features", here.windows ? 0 : 1, 1, 0);
 #endif
-        const auto text = sys::reportText (sys::exampleWindowsReport(), "UTILITYZER 1.0.0 by AudioColor");
-        check (text.contains ("TPM 2.0 present") && text.contains ("Memory integrity (HVCI): on") && text.contains ("Kernel drivers: none"),
-               "Security: Windows report lists TPM, memory integrity and no drivers", 1, 1, 0);
+        const auto text = sys::reportText (sys::exampleWindowsBuild(), "UTILITYZER 1.0.0 by AudioColor");
+        const bool ok = text.contains ("TPM 2.0: supported") && text.contains ("Memory integrity (Core isolation): supported")
+                        && text.contains ("Kernel drivers: none") && text.contains ("Control Flow Guard: yes");
+        check (ok, "Security: Windows report lists TPM, memory integrity, no drivers, the mitigations", ok ? 1 : 0, 1, 0);
     }
 
     // ---------------------------------------------------------------------------------------

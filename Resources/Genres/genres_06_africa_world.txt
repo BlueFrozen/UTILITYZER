@@ -1,0 +1,83 @@
+# UTILITYZER genre library (format: see genres_01_hiphop_rap.txt)
+
+FAMILY: Africa & World
+
+GROUP: Africa
+
+STYLE: West Africa | afro | Percussion-driven groove over a deep bass: keep the percussion crisp, the low end mono and the vocal forward.
+Afrobeats | afro | 0 0 | | Burna Boy, Wizkid, Davido, Rema
+Afrobeat (Fela) | afro | -3 -2 2 | | Fela Kuti, Tony Allen
+Afro-fusion | afro | 0 0 | | Burna Boy
+Alté | afro | -1 0 | | Odunsi (The Engine)
+Naija street-pop | afro | 1 0 | | Olamide
+Afropiano | afro | 0 1 | Afrobeats carried by amapiano log drums. |
+Highlife | afro | -3 -2 2 | |
+Hiplife | afro | 0 0 | |
+Azonto | afro | 0 0 | |
+Coupé-décalé | afro | 0 0 | |
+Afro trap | afro | 0 1 | | MHD
+
+STYLE: South & East Africa | afro | Bass-led dance music: keep the bass line's pitch clear and mono and the percussion crisp.
+Amapiano | afro | 0 2 1 | Log-drum basslines are the hook: keep their pitch clear and mono, the percussion crisp, and don't over-limit. | Kabza De Small, DJ Maphorisa, Uncle Waffles, Tyler ICU
+Private school amapiano | afro | -1 1 1 | | Kelvin Momo
+Gqom | afro | 1 1 | Dark, broken-beat Durban house. | DJ Lag, Babes Wodumo
+Kwaito | afro | 0 0 | |
+3-step | afro | 0 0 | |
+Sgubhu | afro | 0 0 | |
+Bacardi | afro | 0 0 | |
+Afro tech | afro | 0 0 | |
+Shangaan electro | afro | 1 0 | |
+Bongo flava | afro | 0 0 | | Diamond Platnumz
+Singeli | afro | 2 0 -1 | Ultra-fast Tanzanian dance music. |
+Gengetone | afro | 0 0 | |
+Kuduro | afro | 1 0 | |
+Kizomba | afro | -2 -1 1 | |
+Soukous | afro | -2 -1 1 | |
+Ndombolo | afro | -1 0 | |
+Mbalax | afro | -2 -1 1 | |
+Ethio-jazz | acoustic | 0 0 | | Mulatu Astatke
+Desert blues | acoustic | 0 0 | | Tinariwen
+
+GROUP: Middle East & Asia
+
+STYLE: Middle East & North Africa | pop | Vocal-led music: keep the voice and the percussion clear, control the low end without thinning the tabla or darbuka.
+Arabic pop | pop | 0 0 | | Amr Diab, Nancy Ajram
+Mahraganat | crushed | 1 1 -1 | Egyptian electro-shaabi: loud, auto-tuned and distorted. |
+Shaabi | pop | 0 0 | |
+Raï | pop | 0 0 | | Khaled, Cheb Mami
+Khaleeji | pop | 0 0 | |
+Dabke | latin | 0 0 | |
+Turkish pop | pop | 0 0 | | Tarkan
+Turkish rap | trap | 0 0 | | Ezhel, Ceza
+Arabesk | acoustic | 0 0 | |
+Persian pop | pop | 0 0 | |
+Mizrahi | pop | 0 0 | |
+
+STYLE: South Asia | pop | Dense arrangements: keep the dhol / tabla transients and the vocal clear above the bass.
+Bollywood (filmi) | pop | 0 0 | | A. R. Rahman, Pritam
+Bhangra | latin | 0 1 | Dhol-driven Punjabi dance music. | Panjabi MC, Diljit Dosanjh
+Punjabi pop | pop | 0 1 | | Diljit Dosanjh, AP Dhillon
+Hindustani classical | classical | 0 0 | |
+Carnatic | classical | 0 0 | |
+Qawwali | acoustic | 0 0 | | Nusrat Fateh Ali Khan
+
+STYLE: East & Southeast Asia | acoustic
+Enka | acoustic | 0 0 | |
+Guofeng (Chinese style) | acoustic | 0 0 | |
+Dangdut | pop | -1 0 | |
+Dangdut koplo | latin | 0 0 | |
+
+GROUP: Europe
+
+STYLE: Europe | pop
+Turbo-folk | pop | 1 0 | |
+Manele | pop | 0 0 | |
+Chalga | pop | 0 0 | |
+Laïko | pop | 0 0 | |
+Rebetiko | acoustic | 0 0 | |
+Fado | acoustic | 0 0 | | Amália Rodrigues
+Flamenco | acoustic | 0 0 | | Paco de Lucía
+Nuevo flamenco | latin | -1 0 | | Rosalía
+Chanson | acoustic | 0 0 | | Édith Piaf, Jacques Brel
+Klezmer | acoustic | 0 0 | |
+Polka | acoustic | 0 0 | |

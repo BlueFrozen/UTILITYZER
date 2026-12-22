@@ -1,0 +1,75 @@
+# UTILITYZER genre library (format: see genres_01_hiphop_rap.txt)
+
+FAMILY: Latin & Caribbean
+
+GROUP: Reggaeton & Urban
+
+STYLE: Reggaeton & urban | latin | Dembow drives everything: keep the kick and 808 tight and mono, the percussion bright and the vocal on top; masters are loud and dense.
+Reggaeton | latin | 0 0 | | Daddy Yankee, Bad Bunny, J Balvin, Karol G
+Latin trap | trap | 0 1 | | Bad Bunny (early), Anuel AA, Arcángel
+Dembow (Dominican) | latin | 1 0 | Faster, rawer Dominican dembow. | El Alfa, Rochy RD
+Neoperreo | latin | -1 0 | Experimental, diasporic reggaeton beyond traditional perreo. | Tomasa del Real, AKRIILA
+Perreo (old school) | latin | -1 0 | |
+Mexican alt-reggaeton | latin | 0 0 | 2026 SoundCloud scene fusing reggaeton, trap, plugg, alternative and jerk around La Obsession Factory. | Doony Graff, Ezya, Alanis Yuki, GlobalBoy, Nokyya
+Corridos tumbados | latin | -1 -1 1 | Regional Mexican corridos fused with trap and hip-hop. | Natanael Cano, Peso Pluma, Junior H, Fuerza Regida, Eslabon Armado
+Corridos bélicos | latin | -1 -1 1 | |
+RKT (Argentina) | latin | 1 0 | Argentine cumbia-reggaeton party style. |
+Cumbia 420 | latin | 0 0 | | L-Gante
+Guaracha (aleteo) | latin | 1 0 | |
+Champeta | latin | 0 0 | |
+Mambo (Dominican urban) | latin | 1 0 | |
+Latin pop | latin | -1 0 | | Shakira, Enrique Iglesias
+
+GROUP: Latin Classics
+
+STYLE: Latin classics | latin | Live rhythm sections: keep the percussion's transients and the bass's groove, don't brick-wall it.
+Salsa | latin | -3 -2 2 | | Héctor Lavoe, Celia Cruz, Marc Anthony
+Bachata | latin | -2 -1 1 | | Romeo Santos, Aventura
+Merengue | latin | -2 -1 1 | | Juan Luis Guerra
+Cumbia | latin | -2 -1 1 | | Los Ángeles Azules
+Cumbia villera | latin | -1 0 | |
+Banda | latin | -2 -1 1 | | Banda MS, Banda El Recodo
+Norteño | latin | -3 -2 2 | | Los Tigres del Norte
+Sierreño | latin | -3 -2 2 | |
+Mariachi | acoustic | 0 0 | |
+Vallenato | latin | -3 -2 2 | | Carlos Vives
+Tango | acoustic | 0 0 | | Astor Piazzolla, Carlos Gardel
+Bolero | acoustic | 0 0 | |
+
+GROUP: Brazil
+
+STYLE: Brazil | funkbr | Funk BR is famously loud and distorted: heavy saturated bass and tamborzão percussion. Push it, but keep the vocal chant readable and the very low sub under control.
+Funk carioca (baile funk) | funkbr | 0 0 | | DJ Marlboro, Anitta
+Funk mandelão | funkbr | 1 1 -1 | Ultra-loud São Paulo funk with the bass pushed into distortion on purpose. |
+Funk automotivo | funkbr | 1 1 | |
+Funk bruxaria | funkbr | 1 0 | Dark, eerie São Paulo funk. |
+Brega funk | funkbr | 0 0 | |
+Sertanejo | pop | -1 0 | | Marília Mendonça, Jorge & Mateus
+Pagode | latin | -2 -1 1 | |
+Samba | acoustic | 0 0 | |
+Axé | latin | -1 0 | |
+Forró | acoustic | 0 0 | |
+Arrocha | latin | -1 0 | |
+Tecnobrega | latin | 0 0 | |
+MPB | acoustic | 0 0 | | Caetano Veloso, Gilberto Gil
+Bossa nova | acoustic | -1 -1 | | João Gilberto, Antônio Carlos Jobim
+
+GROUP: Reggae & Caribbean
+
+STYLE: Reggae & Caribbean | reggae | Bass is the lead instrument: keep it round and mono, let the riddim breathe, and don't over-limit the skank.
+Reggae | reggae | 0 0 | | Bob Marley, Peter Tosh
+Roots reggae | reggae | -1 0 | |
+Dub | reggae | -2 1 1 | Bass and space: big mono sub and long echoes - don't over-limit. | King Tubby, Lee "Scratch" Perry, Scientist
+Dancehall | reggae | 1 0 | | Vybz Kartel, Sean Paul, Popcaan
+Ragga | reggae | 0 0 | |
+Bashment | reggae | 0 0 | |
+Lovers rock | reggae | -2 -1 1 | |
+Reggae fusion | reggae | 0 0 | |
+Ska | reggae | -2 -2 1 | | The Skatalites
+Rocksteady | reggae | -3 -2 2 | |
+Shatta | reggae | 1 0 | |
+Soca | latin | 1 0 | | Machel Montano
+Calypso | acoustic | 0 0 | |
+Kompa | latin | -2 -1 1 | |
+Zouk | latin | -2 -1 1 | | Kassav'
+Bouyon | latin | 1 0 | |

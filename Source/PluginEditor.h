@@ -17,6 +17,7 @@
 #include "gui/ChainPanel.h"
 #include "gui/DeltaPanel.h"
 #include "gui/ReferenceDialog.h"
+#include "gui/GenreBrowser.h"
 #include "gui/ABPanel.h"
 #include "gui/SystemPanel.h"
 #include "gui/HelpBubble.h"
@@ -48,6 +49,8 @@ public:
     ABPanel& getABPanel() noexcept { return abPanel; }
     SystemPanel& getSystemPanel() noexcept { return systemPanel; }
     void openSystemPanel();
+    CoachPanel& getCoachPanel() noexcept { return coachPanel; }
+    GenreBrowser& getGenreBrowser() noexcept { return genreBrowser; }
     juce::LookAndFeel& getLookAndFeelInstance() noexcept { return lnf; }
 
     help::Bubble& getHelpBubble() noexcept { return helpBubble; }
@@ -63,6 +66,7 @@ private:
     void updatePage();
     void updateDeltaBadge();
     void updateRefBadge();
+    void openGenreBrowser (GenreBrowser::Request r);
     void layoutAnalyzer (juce::Rectangle<int> r);
     void layoutUtility (juce::Rectangle<int> r);
     bool isUtilityLit() const;
@@ -113,6 +117,7 @@ private:
 
     ReferenceDialog referenceDialog; // overlays, on top of everything
     SystemPanel systemPanel;
+    GenreBrowser genreBrowser;       // (also opens from the reference dialog)
 
     // hover help: a translucent bubble on every control, and the detailed window behind it
     help::Window helpWindow;
@@ -161,6 +166,8 @@ public:
     ABPanel& getABPanel() noexcept { return view.getABPanel(); }
     SystemPanel& getSystemPanel() noexcept { return view.getSystemPanel(); }
     void openSystemPanel() { view.openSystemPanel(); }
+    CoachPanel& getCoachPanel() noexcept { return view.getCoachPanel(); }
+    GenreBrowser& getGenreBrowser() noexcept { return view.getGenreBrowser(); }
     void tick (double nowSeconds) { view.tick (nowSeconds); }
 
 private:

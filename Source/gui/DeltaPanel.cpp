@@ -375,14 +375,14 @@ void DeltaPanel::columnsFromBins (const std::vector<double>& bins, std::vector<f
     }
 }
 
-void DeltaPanel::theoryColumns (std::vector<float>& cols) const
+void DeltaPanel::theoryColumns (std::vector<float>& cols)
 {
     // total requantisation error of flat TPDF is white with LSB^2 / 4 = 2^-2b; per FFT bin (Hann,
     // full-scale sine = 0 dB) that reads -6.02 b + 10 log10 (6 / N) dB, then the algorithm's shape
     const int w = juce::jmax (2, (int) specArea.getWidth());
     cols.resize ((size_t) w);
-    const auto& bp = proc.getBitPreview();
     const double fs = sampleRate();
+    const auto& bp = theory.at (fs);
     const double base = -6.0206 * shown.bits + 10.0 * std::log10 (6.0 / fft.getSize());
     for (int x = 0; x < w; ++x)
     {

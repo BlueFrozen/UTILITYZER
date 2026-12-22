@@ -86,6 +86,8 @@ void writePng (juce::Component& c, const juce::File& f)
 } // namespace
 
 namespace ptests { int run(); }
+namespace btests { int run (const juce::File& outDir); }
+namespace monkey { int run (int events, juce::int64 seed, int blocksPerRate); }
 
 class SnapshotApp : public juce::JUCEApplication
 {
@@ -98,6 +100,25 @@ public:
         if (commandLine.contains ("--processor-tests"))
         {
             setApplicationReturnValue (ptests::run() == 0 ? 0 : 1);
+            quit();
+            return;
+        }
+        if (commandLine.contains ("--monkey"))
+        {
+            juce::StringArray args;
+            args.addTokens (commandLine.fromFirstOccurrenceOf ("--monkey", false, false).trim(), true);
+            const int events = args.size() > 0 && args[0].getIntValue() > 0 ? args[0].getIntValue() : 3000;
+            const auto seed = args.size() > 1 ? args[1].getLargeIntValue() : (juce::int64) 1;
+            const int blocksPerRate = args.size() > 2 ? juce::jmax (2, args[2].getIntValue()) : 400;
+            setApplicationReturnValue (monkey::run (events, seed, blocksPerRate));
+            quit();
+            return;
+        }
+        if (commandLine.contains ("--genre-browser"))
+        {
+            const auto dir = juce::File (commandLine.fromFirstOccurrenceOf ("--genre-browser", false, false).trim().unquoted());
+            dir.createDirectory();
+            setApplicationReturnValue (btests::run (dir) == 0 ? 0 : 1);
             quit();
             return;
         }
@@ -556,13 +577,13 @@ public:
         proc.uiState.setProperty (ui::bassView, 0, nullptr);
         proc.uiState.setProperty (ui::bassGear, 0, nullptr);
 
-        // System & security overlay: a Windows 11 example report, then this computer
+        // System & security overlay: a Windows 11 build, then this one
         editor->getSystemPanel().setBounds (editor->getLocalBounds());
-        editor->getSystemPanel().openWith (sys::exampleWindowsReport());
+        editor->getSystemPanel().openWith (sys::exampleWindowsBuild());
         run (0.2);
         writePng (*editor, outDir.getChildFile ("audiocolor_system_windows.png"));
         editor->setSize (1100, 680);
-        editor->getSystemPanel().openWith (sys::exampleWindowsReport());
+        editor->getSystemPanel().openWith (sys::exampleWindowsBuild());
         run (0.2);
         writePng (*editor, outDir.getChildFile ("audiocolor_system_small.png"));
         editor->setSize (1360, 840);
@@ -1323,6 +1344,8 @@ public:
             std::printf ("live help: %d failure(s)\n", failures);
             editor->removeFromDesktop();
         }
+
+        btests::run (outDir);
 
         proc.getReferencePlayer().unload();
         abWav.deleteFile();

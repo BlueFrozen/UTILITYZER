@@ -16,7 +16,37 @@ to 1.5.2 below), now under its final name, for Windows, macOS and Linux.
   built in, so it doesn't need the Visual C++ Redistributable; the Linux build runs on Ubuntu
   22.04 / Debian 12 and newer and loads even where libcurl is missing (only the song lookups need
   it).
+- **Genre browser:** the 652 genres are in 8 families (*Hip-Hop & Rap*, *Electronic & Dance*, *Pop, R&B
+  & Soul*, *Rock & Metal*, *Latin & Caribbean*, *Africa & World*, *Jazz, Blues & Country*, *Classical &
+  Soundtrack*) of two to four big groups each, instead of 48 small ones in nested menus. A click on
+  the Feedback target opens them on one page: families on the left, groups as tabs, every genre of a
+  group at once under small captions, and a strip that says who makes the genre and what to aim for.
+  Typing searches genres and artists. The same page picks the genre tag of a new reference song.
+  Genre names and targets are unchanged, so sessions and reference tags still fit.
+- **DITHER is off when the plug-in opens** (it was on, though it did nothing until the bit-depth
+  preview was switched on). Sessions saved with the preview on keep their dither.
+- **The plug-in no longer looks at your PC:** the **i** panel used to read the TPM, the
+  memory-integrity state and the DAW's exploit protection, and linked to Windows Security. Software
+  that inspects a PC's defences is what antivirus programs look for, so it now only states what
+  UTILITYZER supports and how it is built. The CI workflow scans the finished Windows files with
+  Microsoft Defender and checks the plug-in's protections before a release is drafted.
 - **Bug fixes:**
+  - **An export with B selected contained the reference song instead of your master.** Offline
+    renders always contain A now.
+  - In hosts that stop calling silent plug-ins (an option in Cubase, for example) the meters could
+    freeze at their last reading and the A/B reference fall silent with the track: the plug-in
+    reported no tail. It now reports 3.5 s, and no end while B plays (nothing in an export).
+  - Opening a session on another computer, without its reference songs, silently replaced the
+    chosen target by *Rage*, for good once saved. It's now kept, judged by the genre its tag
+    names, and the selector says the songs aren't there.
+  - Loading a session or preset without an A/B song kept the previous one's, a second one loaded
+    right after the first was ignored, and a song that isn't on this computer wasn't mentioned.
+  - A new A/B song kept the cue point of the one before; a file that couldn't be read took the
+    place of the song still playing in the saved session, and hid its name for good.
+  - Changing the project's sample rate with the window open let the window read the key detector's
+    rate and the dither curves while they were being rebuilt on the host's thread (data races, found
+    with ThreadSanitizer and a new test that clicks, drags and types at random while audio plays).
+  - Panels were drawn with a leaning left edge (a corner point was missing).
   - A session file with a value that isn't a number (damaged or hand-edited) loaded it as NaN:
     the output became NaN for good and the crossover lines vanished. Such values now load as the
     default; a host sending NaN automation gets the same treatment.
@@ -56,8 +86,9 @@ to 1.5.2 below), now under its final name, for Windows, macOS and Linux.
   pluginval at its strictest level), and with new checks: damaged sessions, NaN and random
   automation, 22.05-384 kHz, host bypass, zero-length and oversized blocks, offline rendering,
   denormals, four instances on four audio threads, every parameter's text round trip, NaN and
-  infinite samples from upstream with every feature on, saving and loading on other threads, and
-  damaged audio files.
+  infinite samples from upstream with every feature on, saving and loading on other threads,
+  damaged audio files, and thousands of random clicks, drags, keys, files and sessions while audio
+  plays and the sample rate changes.
 
 # Pre-release builds (named AudioColor)
 

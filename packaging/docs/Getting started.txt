@@ -40,3 +40,7 @@ UTILITYZER 1.0.0 by AudioColor - getting started
    VST3 folder (needed for every plug-in installed there). macOS: the first time, open System
    Settings > Privacy & Security and click "Open Anyway". Compare the file's SHA-256 checksum with
    the one on the release page to be sure it's the file that was built.
+   Your antivirus names a virus (such as Trojan:Win32/Wacatac.B!ml)? Names ending in "!ml" are
+   guesses by a machine-learning scanner, which new unsigned files get now and then. If the
+   checksum matches, report the false positive at https://www.microsoft.com/wdsi/filesubmission
+   and tell us the name at https://github.com/BlueFrozen/UTILITYZER/issues.

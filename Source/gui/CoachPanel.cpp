@@ -1,6 +1,5 @@
 #include "CoachPanel.h"
 #include "HelpTexts.h"
-#include "GenreMenu.h"
 
 namespace
 {
@@ -66,13 +65,14 @@ CoachPanel::CoachPanel (AnalysisHub& h, AudioColorProcessor& p) : hub (h), proc 
     menuButton.onClick = [this] { showMenu(); };
     addAndMakeVisible (menuButton);
 
-    target.setTooltip ("Judge against a genre preset, the average of your captured songs of one genre, or a single captured song");
+    target.setTooltip ("Judge against a genre, the average of your captured songs of one genre, or a single captured song");
     target.onChange = [this]
     {
         const int id = target.getSelectedId();
         if (id > 0 && id <= targetKeys.size())
             setKey (targetKeys[id - 1]);
     };
+    target.onOpen = [this] { browseTargets(); };
     addAndMakeVisible (target);
 
     mode.addItem ("Whole song", 1);
@@ -90,7 +90,7 @@ CoachPanel::CoachPanel (AnalysisHub& h, AudioColorProcessor& p) : hub (h), proc 
     coachViewport.setViewedComponent (&list, false);
     compareViewport.setViewedComponent (&compare, false);
 
-    rebuildTargetMenu();
+    rebuildTargets();
     updateTabs();
 }
 
@@ -108,51 +108,67 @@ void CoachPanel::setKey (const juce::String& key)
     refresh();
 }
 
-void CoachPanel::rebuildTargetMenu()
+void CoachPanel::rebuildTargets()
 {
+    // The box holds every target in one flat list (its arrow keys step through them); what you see
+    // when you click it is the genre browser.
     target.clear (juce::dontSendNotification);
     targetKeys.clear();
-    int id = 1;
-
-    // the genre library: family > group > genre submenus, then the original presets
-    auto* root = target.getRootMenu();
-    target.addSectionHeading ("Genre library  (" + juce::String ((int) coach::GenreLibrary::get().entries().size())
-                              + " genres, estimates)");
-    genremenu::addLibrary (*root, id, [this] (int, const juce::String& name) { targetKeys.add ("preset:" + name); });
+    auto add = [this] (const juce::String& key, const juce::String& name)
     {
-        juce::PopupMenu classic;
-        for (auto& p : coach::builtInProfiles())
-        {
-            targetKeys.add ("preset:" + p.name);
-            classic.addItem (id++, p.name);
-        }
-        root->addSubMenu ("Classic presets", classic);
-    }
+        targetKeys.add (key);
+        target.addItem (name, targetKeys.size());
+    };
 
-    const auto tags = library.getTags();
-    if (! tags.isEmpty())
-    {
-        target.addSectionHeading ("Your genre averages");
-        for (auto& t : tags)
-        {
-            const int n = (int) library.withTag (t).size();
-            targetKeys.add ("avg:" + t);
-            target.addItem (t + "  (avg of " + juce::String (n) + (n == 1 ? " song)" : " songs)"), id++);
-        }
-    }
-
-    if (! library.getAll().empty())
-    {
-        target.addSectionHeading ("Your reference songs");
-        for (auto& r : library.getAll())
-        {
-            targetKeys.add ("ref:" + r.id);
-            target.addItem (r.displayName() + (r.isPreview() ? "  (30-s preview)" : juce::String())
-                                + (r.tag.isNotEmpty() ? "  [" + r.tag + "]" : juce::String()), id++);
-        }
-    }
+    const auto& lib = coach::GenreLibrary::get();
+    for (auto& f : lib.families())
+        for (auto& g : f.groups)
+            for (auto& s : g.styles)
+                for (int i : s.entries)
+                    add ("preset:" + lib.entries()[(size_t) i].name, lib.entries()[(size_t) i].name);
+    for (auto& p : coach::builtInProfiles())
+        add ("preset:" + p.name, p.name);
+    for (auto& t : library.getTags())
+        add ("avg:" + t, t + "  (" + averageText (t) + ")");
+    for (auto& r : library.getAll())
+        add ("ref:" + r.id, r.displayName() + (r.isPreview() ? "  (30-s preview)" : "") + (r.tag.isNotEmpty() ? "  [" + r.tag + "]" : juce::String()));
 
     syncTargetCombo();
+}
+
+juce::String CoachPanel::averageText (const juce::String& tag) const
+{
+    const int n = (int) library.withTag (tag).size();
+    return "avg of " + juce::String (n) + (n == 1 ? " song" : " songs");
+}
+
+void CoachPanel::browseTargets()
+{
+    if (! onBrowse)
+        return;
+    library.load(); // another instance may have added songs
+    rebuildTargets();
+
+    GenreBrowser::Request r;
+    r.title = "Judge against";
+    r.subtitle = juce::String ((int) coach::GenreLibrary::get().entries().size())
+                 + " genres. Their targets are estimates: add songs of your own with + REFERENCE for exact ones.";
+    r.current = currentTarget().key;
+    r.ownTitle = "Your references";
+    GenreBrowser::Section averages, songs;
+    averages.caption = "Averages per genre";
+    songs.caption = "Songs";
+    for (auto& t : library.getTags())
+        averages.items.push_back ({ "avg:" + t, t, averageText (t) });
+    for (auto& ref : library.getAll())
+        songs.items.push_back ({ "ref:" + ref.id, ref.displayName(), ref.tag + (ref.isPreview() ? (ref.tag.isNotEmpty() ? ", " : "") + juce::String ("30-s preview") : juce::String()) });
+    r.own = { averages, songs };
+    r.onPick = [safe = juce::Component::SafePointer<CoachPanel> (this)] (const GenreBrowser::Item& item)
+    {
+        if (safe != nullptr)
+            safe->setKey (item.key);
+    };
+    onBrowse (std::move (r));
 }
 
 void CoachPanel::syncTargetCombo()
@@ -163,10 +179,14 @@ void CoachPanel::syncTargetCombo()
         if (target.getSelectedId() != idx + 1)
             target.setSelectedId (idx + 1, juce::dontSendNotification);
     }
-    else if (! targetKeys.isEmpty())
+    else
     {
-        proc.uiState.setProperty (ui::target, targetKeys[0], nullptr); // deleted reference -> back to a preset
-        target.setSelectedId (1, juce::dontSendNotification);
+        // a session from another computer (its songs aren't in this one's library): judge by the closest
+        // preset, say so, and leave the session's own choice alone - it works again over there
+        const auto text = coach::resolveTarget (currentKey(), library).profile.name
+                          + (currentKey().startsWith ("preset:") ? "" : "  (your songs aren't on this computer)");
+        if (target.getText() != text)
+            target.setText (text, juce::dontSendNotification);
     }
 }
 
@@ -313,7 +333,7 @@ coach::Target CoachPanel::currentTarget() const
 void CoachPanel::referenceSaved (const juce::String& key, const juce::String& message)
 {
     library.load();
-    rebuildTargetMenu();
+    rebuildTargets();
     setKey (key);
     flash (message, 6.0);
 }
@@ -321,7 +341,7 @@ void CoachPanel::referenceSaved (const juce::String& key, const juce::String& me
 void CoachPanel::showMenu()
 {
     library.load();
-    rebuildTargetMenu();
+    rebuildTargets();
     const auto key = currentKey();
 
     juce::PopupMenu m;
@@ -345,7 +365,8 @@ void CoachPanel::showMenu()
     if (key.startsWith ("avg:"))
     {
         const auto tag = key.fromFirstOccurrenceOf ("avg:", false, false);
-        m.addItem (2, "Delete all '" + tag + "' references (" + juce::String ((int) library.withTag (tag).size()) + ")");
+        if (const auto n = library.withTag (tag).size(); n > 0)
+            m.addItem (2, "Delete all '" + tag + "' references (" + juce::String ((int) n) + ")");
     }
     m.addItem (3, "Show reference library file");
     m.addSeparator();
@@ -384,29 +405,40 @@ void CoachPanel::showMenu()
                                           .withMessage ("Delete " + what + " from the library? This can't be undone.")
                                           .withButton ("Delete")
                                           .withButton ("Cancel"),
-                                      [safe, key, result] (int choice)
+                                      [safe, key] (int choice)
         {
             if (safe == nullptr || choice != 1)
                 return;
-            auto& lib = safe->library;
-            lib.load();
-            if (result == 1)
-            {
-                lib.remove (key.fromFirstOccurrenceOf ("ref:", false, false));
-            }
-            else
-            {
-                juce::StringArray ids;
-                for (auto* r : lib.withTag (key.fromFirstOccurrenceOf ("avg:", false, false)))
-                    ids.add (r->id);
-                for (auto& id : ids)
-                    lib.remove (id);
-            }
-            lib.save();
-            safe->rebuildTargetMenu();
-            safe->refresh();
+            safe->deleteReferences (key);
         });
     });
+}
+
+void CoachPanel::deleteReferences (const juce::String& key)
+{
+    library.load();
+    juce::String tag;
+    if (key.startsWith ("ref:"))
+    {
+        const auto id = key.fromFirstOccurrenceOf ("ref:", false, false);
+        if (auto* r = library.find (id))
+            tag = r->tag;
+        library.remove (id);
+    }
+    else
+    {
+        tag = key.fromFirstOccurrenceOf ("avg:", false, false);
+        juce::StringArray ids;
+        for (auto* r : library.withTag (tag))
+            ids.add (r->id);
+        for (auto& id : ids)
+            library.remove (id);
+    }
+    library.save();
+    rebuildTargets();
+
+    // go on with the nearest thing: the other songs of that genre, the genre itself, or the first preset
+    setKey (tag.isNotEmpty() && ! library.withTag (tag).empty() ? "avg:" + tag : coach::resolveTarget ("avg:" + tag, library).key);
 }
 
 //==============================================================================

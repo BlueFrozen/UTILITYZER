@@ -1,5 +1,4 @@
 #include "ReferenceDialog.h"
-#include "GenreMenu.h"
 
 namespace
 {
@@ -124,6 +123,7 @@ ReferenceDialog::ReferenceDialog (AudioColorProcessor& p) : proc (p), session (p
     tagBox.setTooltip ("Genre tag: pick one from the genre library or type any genre. "
                        "Songs with the same tag are averaged into one target.");
     tagBox.onChange = [this] { storeDraft(); repaint(); };
+    tagBox.onOpen = [this] { browseTags(); };
     addAndMakeVisible (tagBox);
 
     saveButton.getProperties().set ("accent", (juce::int64) theme::good.getARGB());
@@ -144,16 +144,7 @@ ReferenceDialog::~ReferenceDialog()
 void ReferenceDialog::open (const juce::String& tag, const juce::StringArray& tags)
 {
     auto& d = session.draft;
-    tagBox.clear (juce::dontSendNotification);
-    int id = 1;
-    if (! tags.isEmpty())
-    {
-        tagBox.addSectionHeading ("Your tags");
-        for (auto& t : tags)
-            tagBox.addItem (t, id++);
-    }
-    tagBox.addSectionHeading ("Genre library");
-    genremenu::addLibrary (*tagBox.getRootMenu(), id, [] (int, const juce::String&) {});
+    ownTags = tags;
     tagBox.setText (d.tag.isNotEmpty() ? d.tag : tag, juce::dontSendNotification);
 
     linkEditor.setText (d.link, false);
@@ -173,6 +164,34 @@ void ReferenceDialog::open (const juce::String& tag, const juce::StringArray& ta
     timerCallback();
     if (source == 0 && linkEditor.isShowing())
         linkEditor.grabKeyboardFocus();
+}
+
+void ReferenceDialog::browseTags()
+{
+    if (! onBrowse)
+        return;
+    GenreBrowser::Request r;
+    r.title = "Genre tag of this song";
+    r.subtitle = "Songs with the same tag are averaged into one target. For a tag of your own, type it in the dialog.";
+    r.ownTitle = "Your tags";
+    const auto now = tagBox.getText().trim();
+    GenreBrowser::Section mine;
+    for (auto& t : ownTags)
+    {
+        mine.items.push_back ({ "tag:" + t, t, {} });
+        if (t.equalsIgnoreCase (now))
+            r.current = "tag:" + t;
+    }
+    r.own = { mine };
+    if (r.current.isEmpty())
+        if (const auto* genre = coach::GenreLibrary::get().find (now))
+            r.current = "preset:" + genre->name;
+    r.onPick = [safe = juce::Component::SafePointer<ReferenceDialog> (this)] (const GenreBrowser::Item& item)
+    {
+        if (safe != nullptr)
+            safe->tagBox.setText (item.name, juce::sendNotificationSync);
+    };
+    onBrowse (std::move (r));
 }
 
 void ReferenceDialog::close()

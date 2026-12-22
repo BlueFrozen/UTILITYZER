@@ -262,9 +262,11 @@ inline Target targetFromReferences (const std::vector<const Reference*>& songs, 
     return t;
 }
 
-/** key: "preset:<name>", "avg:<tag>" or "ref:<id>". Falls back to the first preset. */
+/** key: "preset:<name>", "avg:<tag>" or "ref:<id>". Songs that aren't in this computer's library (a
+    session from another one) fall back to the genre their tag names, anything else to the first preset. */
 inline Target resolveTarget (const juce::String& key, const ReferenceLibrary& lib)
 {
+    auto name = key.fromFirstOccurrenceOf ("preset:", false, false);
     if (key.startsWith ("avg:"))
     {
         const auto tag = key.fromFirstOccurrenceOf ("avg:", false, false);
@@ -272,6 +274,7 @@ inline Target resolveTarget (const juce::String& key, const ReferenceLibrary& li
         if (! songs.empty())
             return targetFromReferences (songs, Target::average, key,
                                          "your " + juce::String ((int) songs.size()) + " '" + tag + "' reference" + (songs.size() == 1 ? "" : "s"));
+        name = tag;
     }
     else if (key.startsWith ("ref:"))
     {
@@ -280,7 +283,7 @@ inline Target resolveTarget (const juce::String& key, const ReferenceLibrary& li
     }
 
     Target t;
-    const auto* preset = findGenre (key.fromFirstOccurrenceOf ("preset:", false, false));
+    const auto* preset = findGenre (name);
     if (preset == nullptr)
         preset = &builtInProfiles().front();
     t.kind = Target::preset;

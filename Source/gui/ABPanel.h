@@ -61,6 +61,8 @@ private:
     std::shared_ptr<const coach::ReferencePlayer::Track> track;
     juce::Rectangle<float> waveArea, infoArea;
     juce::Point<float> hover { -1.0f, -1.0f };
+    juce::String failure; // why the last file was refused, while the song before it stays
+    double failedAt = 0.0;
     juce::String shownStatus;
     bool dragOver = false, shownB = false, shownMatch = true;
     int shownMode = -1;

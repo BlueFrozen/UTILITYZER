@@ -177,6 +177,59 @@ void bitDepth()
 }
 
 //==============================================================================
+/** DITHER is off until asked for: in a new instance, and in sessions saved while it was on by default
+    but had nothing to do (the bit-depth preview off). Sessions that used it keep their sound. */
+void ditherOffByDefault()
+{
+    auto on = [] (AudioColorProcessor& p, const juce::String& id) { return p.apvts.getRawParameterValue (id)->load() > 0.5f; };
+    auto noiseInSilence = [] (Rig& rig)
+    {
+        std::vector<float> l (9600, 0.0f), r (9600, 0.0f);
+        rig.run (l, r);
+        float peak = 0.0f;
+        for (size_t i = 2400; i < l.size(); ++i)
+            peak = std::max ({ peak, std::abs (l[i]), std::abs (r[i]) });
+        return peak;
+    };
+
+    {
+        Rig rig;
+        const bool offAtStart = ! on (rig.proc, ParamIDs::dither) && ! on (rig.proc, ParamIDs::bitsOn);
+        setParam (rig.proc, ParamIDs::bitsOn, 1.0f);
+        setParam (rig.proc, ParamIDs::bitDepth, 8.0f);
+        const float plain = noiseInSilence (rig);
+        setParam (rig.proc, ParamIDs::dither, 1.0f);
+        const float dithered = noiseInSilence (rig);
+        check (offAtStart && plain == 0.0f && dithered > 0.0f,
+               juce::String ("A new instance opens with DITHER off: 8-bit silence stays silent (peak ") + juce::String (plain)
+                   + "), and hisses once DITHER is pressed (" + juce::String (dithered, 4) + ")");
+    }
+
+    // sessions: 'format' is what the version that saved them wrote (none before dither went off by default)
+    auto reload = [&on] (bool bits, bool oldFormat)
+    {
+        Rig a, b;
+        setParam (a.proc, ParamIDs::dither, 1.0f);
+        setParam (a.proc, ParamIDs::bitsOn, bits ? 1.0f : 0.0f);
+        juce::MemoryBlock saved;
+        a.proc.getStateInformation (saved);
+        if (oldFormat)
+        {
+            auto xml = juce::AudioProcessor::getXmlFromBinary (saved.getData(), (int) saved.getSize());
+            xml->removeAttribute ("format");
+            juce::AudioProcessor::copyXmlToBinary (*xml, saved);
+        }
+        b.proc.setStateInformation (saved.getData(), (int) saved.getSize());
+        return on (b.proc, ParamIDs::dither);
+    };
+    const bool oldIdle = reload (false, true), oldUsed = reload (true, true), newIdle = reload (false, false);
+    check (! oldIdle && oldUsed && newIdle,
+           juce::String ("Sessions: dither saved by an older version with the bit-depth preview off opens off (") + (oldIdle ? "NO" : "yes")
+               + "), with the preview on it stays (" + (oldUsed ? "yes" : "NO") + "), and what you set from now on is kept ("
+               + (newIdle ? "yes" : "NO") + ")");
+}
+
+//==============================================================================
 void sampleRate()
 {
     constexpr double fs = 48000.0;
@@ -983,6 +1036,159 @@ void srcSwitching()
     }
 }
 
+// ---------------------------------------------------------------------------------------------
+// round 5
+// ---------------------------------------------------------------------------------------------
+juce::File writeTone (const juce::String& name, double hz, double seconds, double fs = 48000.0)
+{
+    const auto file = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile (name);
+    file.deleteFile();
+    const auto x = tone (fs, seconds, { { hz, 0.25 } });
+    juce::AudioBuffer<float> b (2, (int) x.size());
+    for (int ch = 0; ch < 2; ++ch)
+        b.copyFrom (ch, 0, x.data(), (int) x.size());
+    juce::WavAudioFormat format;
+    std::unique_ptr<juce::AudioFormatWriter> writer (format.createWriterFor (new juce::FileOutputStream (file), fs, 2, 24, {}, 0));
+    if (writer != nullptr)
+        writer->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
+    return file;
+}
+
+/** Waits for the A/B player to finish loading, then lets the audio thread pick the track up. */
+void waitForReference (Rig& rig)
+{
+    auto& player = rig.proc.getReferencePlayer();
+    for (int i = 0; i < 1000 && player.isLoading(); ++i)
+        juce::Thread::sleep (10);
+    std::vector<float> l (1024, 0.0f), r (1024, 0.0f);
+    rig.run (l, r);
+}
+
+/** An offline export always contains your master, never the reference song that happened to be
+    playing; and what a host is told about the plug-in's tail. */
+void offlineExport()
+{
+    constexpr double fs = 48000.0;
+    const auto file = writeTone ("audiocolor_ptest_export.wav", 440.0, 4.0);
+    Rig rig (fs);
+    const double idleTail = rig.proc.getTailLengthSeconds();
+    rig.proc.getReferencePlayer().load (file);
+    waitForReference (rig);
+    rig.proc.setReferenceMatch (false);
+    rig.proc.setListeningToReference (true);
+
+    const auto song = tone (fs, 0.6, { { 1000.0, 0.25 } });
+    auto level = [&] (const std::vector<float>& x, double hz) { return toneDb (x.data() + 9600, 19200, hz, fs); };
+    auto l = song, r = song;
+    rig.run (l, r);
+    const bool heardB = level (l, 440.0) > -14.0 && level (l, 1000.0) < -80.0;
+    const double playingTail = rig.proc.getTailLengthSeconds();
+
+    rig.proc.setNonRealtime (true); // the host starts an export, B still selected
+    rig.proc.prepareToPlay (fs, 512);
+    auto el = song, er = song;
+    rig.run (el, er);
+    const double exportTail = rig.proc.getTailLengthSeconds();
+    check (heardB && maxDiff (el, song, 0) == 0.0 && maxDiff (er, song, 0) == 0.0,
+           juce::String::formatted ("Export with B selected: the file holds your master, bit for bit (440 Hz %.0f dB, 1 kHz %.0f dB)",
+                                    level (el, 440.0), level (el, 1000.0)));
+
+    rig.proc.setNonRealtime (false);
+    rig.proc.prepareToPlay (fs, 512);
+    auto bl = song, br = song;
+    rig.run (bl, br);
+    check (level (bl, 440.0) > -14.0, "After the export B plays again");
+
+    // hosts stop calling a plug-in once its input is silent and its tail is over: with no tail the
+    // meters froze at their last reading, and B fell silent with the track
+    check (idleTail >= 3.0 && idleTail < 10.0, juce::String::formatted ("Tail while playing: %.1f s, so the meters can fall (short-term needs 3 s)", idleTail));
+    check (std::isinf (playingTail), "Tail while B plays: infinite - a silent track doesn't stop the reference");
+    check (exportTail == 0.0, juce::String::formatted ("Tail in an export: %.1f s - nothing is added to the file", exportTail));
+    file.deleteFile();
+}
+
+/** Loading a state gives exactly that state: nothing of what the plug-in was doing before stays. */
+void stateReplacesEverything()
+{
+    // ---- a state that doesn't know a control (saved by a version that didn't have it) ----
+    {
+        AudioColorProcessor fresh, used;
+        juce::MemoryBlock mb;
+        fresh.getStateInformation (mb);
+        auto xml = juce::AudioProcessor::getXmlFromBinary (mb.getData(), (int) mb.getSize());
+        auto* params = xml->getChildByName ("PARAMS");
+        const juce::StringArray unknown { ParamIDs::inputGain, ParamIDs::phaseRotate, ParamIDs::widthSolo (1), ParamIDs::ditherShape };
+        for (auto* p = params->getFirstChildElement(); p != nullptr;)
+        {
+            auto* next = p->getNextElement();
+            if (unknown.contains (p->getStringAttribute ("id")))
+                params->removeChildElement (p, true);
+            p = next;
+        }
+        juce::MemoryBlock old;
+        juce::AudioProcessor::copyXmlToBinary (*xml, old);
+
+        setParam (used, ParamIDs::inputGain, 6.0f);
+        setParam (used, ParamIDs::phaseRotate, 90.0f);
+        setParam (used, ParamIDs::widthSolo (1), 1.0f);
+        setParam (used, ParamIDs::ditherShape, 3.0f);
+        setParam (used, ParamIDs::gain, -5.0f); // (this one is in the state)
+        used.setStateInformation (old.getData(), (int) old.getSize());
+        juce::StringArray kept;
+        for (auto& id : unknown)
+            if (auto* p = used.apvts.getParameter (id); std::abs (p->getValue() - p->getDefaultValue()) > 1.0e-6f)
+                kept.add (id);
+        const float gain = used.apvts.getRawParameterValue (ParamIDs::gain)->load();
+        check (kept.isEmpty() && gain == 0.0f, "State without a control (from an earlier version): that control goes to its default"
+                                                   + (kept.isEmpty() ? juce::String() : " - kept: " + kept.joinIntoString (", ")));
+    }
+
+    // ---- the A/B reference ----
+    const auto one = writeTone ("audiocolor_ptest_one.wav", 440.0, 3.0), two = writeTone ("audiocolor_ptest_two.wav", 660.0, 3.0);
+    auto stateWith = [] (const juce::String& path)
+    {
+        AudioColorProcessor p;
+        p.uiState.setProperty (ui::abFile, path, nullptr);
+        juce::MemoryBlock mb;
+        p.getStateInformation (mb);
+        return mb;
+    };
+    auto load = [] (AudioColorProcessor& p, const juce::MemoryBlock& mb) { p.setStateInformation (mb.getData(), (int) mb.getSize()); };
+    auto playing = [] (AudioColorProcessor& p)
+    {
+        const auto t = p.getReferencePlayer().getTrack();
+        return t != nullptr ? t->file.getFileName() : juce::String ("nothing");
+    };
+    {
+        Rig rig;
+        load (rig.proc, stateWith (one.getFullPathName()));
+        load (rig.proc, stateWith (two.getFullPathName())); // right after, while the first is still loading
+        waitForReference (rig);
+        check (playing (rig.proc) == two.getFileName(), "Two states in quick succession: the second one's reference is loaded (" + playing (rig.proc) + ")");
+        load (rig.proc, stateWith ({}));
+        waitForReference (rig);
+        check (playing (rig.proc) == "nothing" && ! rig.proc.getReferencePlayer().hasTrack(),
+               "A state without a reference empties the A/B player (" + playing (rig.proc) + ")");
+    }
+    {
+        Rig rig;
+        load (rig.proc, stateWith (one.getFullPathName()));
+        waitForReference (rig);
+        const auto gone = one.getSiblingFile ("a song that is not on this computer.wav");
+        load (rig.proc, stateWith (gone.getFullPathName()));
+        waitForReference (rig);
+        juce::MemoryBlock again;
+        rig.proc.getStateInformation (again);
+        const auto xml = juce::AudioProcessor::getXmlFromBinary (again.getData(), (int) again.getSize());
+        const auto saved = juce::ValueTree::fromXml (*xml).getChildWithName ("UI").getProperty (ui::abFile).toString();
+        const auto status = rig.proc.getReferencePlayer().getStatus();
+        check (playing (rig.proc) == "nothing" && saved == gone.getFullPathName() && status.contains (gone.getFileName()),
+               "A reference that isn't on this computer: said so (" + status + "), and still in the session");
+    }
+    one.deleteFile();
+    two.deleteFile();
+}
+
 } // namespace
 
 int run()
@@ -990,6 +1196,7 @@ int run()
     std::printf ("---- processor tests ----\n");
     listenModes();
     bitDepth();
+    ditherOffByDefault();
     sampleRate();
     widthSoloMute();
     robustness();
@@ -1002,6 +1209,8 @@ int run()
     damagedStates();
     parameterFuzz();
     unusualRates();
+    offlineExport();
+    stateReplacesEverything();
     std::printf ("processor tests: %d passed, %d failed\n", passes, fails);
     return fails;
 }
