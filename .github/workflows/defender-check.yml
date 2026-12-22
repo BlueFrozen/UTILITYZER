@@ -5,6 +5,7 @@ on:
     branches: [defender-check]
 permissions:
   contents: write   # (a draft release is only visible with write access; nothing is written)
+  actions: read
 jobs:
   variants:
     runs-on: ubuntu-24.04
@@ -38,87 +39,72 @@ jobs:
           mkdir -p dummy/UTILITYZER.vst3/Contents/x86_64-win && echo "not a plug-in" > dummy/UTILITYZER.vst3/Contents/x86_64-win/UTILITYZER.vst3
           make_it x64-lzma-NO-PLUGIN amd64-unicode "SetCompressor \/SOLID lzma" "$PWD/dummy"
           make_it x86-lzma-NO-PLUGIN x86-unicode "SetCompressor \/SOLID lzma" "$PWD/dummy"
+          mkdir -p files/earlier
+          gh run download 47457319662 --repo "$GITHUB_REPOSITORY" -n package-windows -D earlier || true
+          for f in earlier/*; do cp "$f" "files/earlier/EARLIER-$(basename "$f")" || true; done
           ls -la files/*
       - uses: actions/upload-artifact@v4
         with: { name: files, path: files }
 
-  clamav:
-    needs: variants
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/download-artifact@v4
-        with: { name: files, path: files }
-      - run: |
-          sudo apt-get update -q && sudo apt-get install -y -q clamav > /dev/null
-          sudo systemctl stop clamav-freshclam || true
-          sudo freshclam || true
-          clamscan -r --detect-pua=yes files | tail -40 || true
-
   defender:
     needs: variants
     runs-on: windows-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/download-artifact@v4
         with: { name: files, path: files }
-      - name: Defender as on a normal PC (cloud protection on), signatures up to date
+      - name: Defender as on a home PC, then stricter and stricter
         shell: pwsh
-        continue-on-error: true
+        timeout-minutes: 14
         run: |
-          Get-Service WinDefend, WdNisSvc, Sense -ErrorAction SilentlyContinue | Format-Table -AutoSize | Out-String
-          Set-Service WinDefend -StartupType Automatic -ErrorAction Continue
-          Start-Service WinDefend -ErrorAction Continue
-          Set-MpPreference -MAPSReporting Advanced -SubmitSamplesConsent SendSafeSamples -DisableBlockAtFirstSeen $false -DisableArchiveScanning $false -ErrorAction Continue
-          $mp = (Get-ChildItem "C:\ProgramData\Microsoft\Windows Defender\Platform\*\MpCmdRun.exe" -ErrorAction SilentlyContinue | Sort-Object FullName | Select-Object -Last 1).FullName
-          if (-not $mp) { $mp = "C:\Program Files\Windows Defender\MpCmdRun.exe" }
-          "MpCmdRun: $mp"
-          & $mp -SignatureUpdate
-          & $mp -ValidateMapsConnection
-          Get-MpComputerStatus | Select-Object AMRunningMode, AMServiceEnabled, AntivirusEnabled, RealTimeProtectionEnabled, IsTamperProtected, AMEngineVersion, AMProductVersion, AntivirusSignatureVersion, AntivirusSignatureLastUpdated | Format-List | Out-String
-          Get-MpPreference | Select-Object MAPSReporting, SubmitSamplesConsent, CloudBlockLevel, DisableBlockAtFirstSeen, DisableRealtimeMonitoring, ExclusionPath, PUAProtection | Format-List | Out-String
-      - name: Scan every file by hand
-        shell: pwsh
-        continue-on-error: true
-        run: |
-          $mp = (Get-ChildItem "C:\ProgramData\Microsoft\Windows Defender\Platform\*\MpCmdRun.exe" -ErrorAction SilentlyContinue | Sort-Object FullName | Select-Object -Last 1).FullName
-          if (-not $mp) { $mp = "C:\Program Files\Windows Defender\MpCmdRun.exe" }
-          Get-ChildItem files -Recurse -File | ForEach-Object {
-            $out = & $mp -Scan -ScanType 3 -File $_.FullName -DisableRemediation 2>&1 | Out-String
-            $code = $LASTEXITCODE
-            $threat = ($out -split "`n" | Select-String "Threat|error|0x" | ForEach-Object { $_.ToString().Trim() }) -join " | "
-            "RESULT $code  $($_.Name)  $threat"
+          $ErrorActionPreference = "Continue"
+          $mp = "C:\ProgramData\Microsoft\Windows Defender\Platform\CurrentVersion\MpCmdRun.exe"
+          & $mp -SignatureUpdate | Out-Null
+          Set-MpPreference -MAPSReporting Advanced -SubmitSamplesConsent SendSafeSamples -DisableBlockAtFirstSeen $false -PUAProtection Enabled
+          Remove-MpPreference -ExclusionPath "C:\", "D:\"
+          Set-MpPreference -DisableRealtimeMonitoring $false -DisableBehaviorMonitoring $false -DisableIOAVProtection $false -DisableScriptScanning $false
+          foreach ($level in "Default", "High", "HighPlus") {
+            Set-MpPreference -CloudBlockLevel $level -CloudExtendedTimeout 50
+            Start-Sleep -Seconds 3
+            $pref = Get-MpPreference
+            "=== cloud level $level ($($pref.CloudBlockLevel)), PUA $($pref.PUAProtection), real-time $((Get-MpComputerStatus).RealTimeProtectionEnabled)"
+            Get-ChildItem files -Recurse -File | ForEach-Object {
+              $copy = "C:\scan-$level\$($_.Name)"
+              New-Item -ItemType Directory -Force "C:\scan-$level" | Out-Null
+              try {
+                Copy-Item $_.FullName $copy -ErrorAction Stop
+                Set-Content -Path $copy -Stream Zone.Identifier -Value "[ZoneTransfer]`r`nZoneId=3`r`nHostUrl=https://github.com/BlueFrozen/UTILITYZER/releases/download/v1.0.0/$($_.Name)" -ErrorAction Stop
+                $open = "readable"
+                [void][System.IO.File]::ReadAllBytes($copy)
+              } catch { $open = "BLOCKED: $($_.Exception.Message)" }
+              $out = & $mp -Scan -ScanType 3 -File $_.FullName -DisableRemediation 2>&1 | Out-String
+              $code = $LASTEXITCODE
+              $threat = ($out -split "`n" | Select-String "^\s*Threat\s+:|found no threats" | ForEach-Object { $_.ToString().Trim() -replace "Scanning .* found", "found" }) -join " | "
+              "RESULT $level  $code  $($_.Name)  $threat  [$open]"
+            }
           }
           "--- detections"
-          Get-MpThreatDetection | Format-List | Out-String
-          Get-MpThreat | Format-List | Out-String
+          Get-MpThreatDetection | Select-Object ThreatID, Resources, ActionSuccess | Format-List | Out-String
+          Get-MpThreat | Select-Object ThreatName, SeverityID, Resources | Format-List | Out-String
           exit 0
-      - name: As a download (mark of the web) with real-time protection on
+      - name: Install with every protection on, load the plug-in, uninstall
         shell: pwsh
-        continue-on-error: true
+        timeout-minutes: 4
         run: |
-          Set-MpPreference -DisableRealtimeMonitoring $false -DisableBehaviorMonitoring $false -DisableIOAVProtection $false -ErrorAction Continue
-          Remove-MpPreference -ExclusionPath "C:\", "D:\" -ErrorAction Continue
-          Start-Sleep -Seconds 5
-          (Get-MpComputerStatus).RealTimeProtectionEnabled
-          (Get-MpPreference).ExclusionPath
-          New-Item -ItemType Directory -Force C:\Downloads | Out-Null
-          Get-ChildItem files -Recurse -File | ForEach-Object {
-            $to = "C:\Downloads\$($_.Name)"
-            try {
-              Copy-Item $_.FullName $to -ErrorAction Stop
-              Set-Content -Path $to -Stream Zone.Identifier -Value "[ZoneTransfer]`r`nZoneId=3`r`nReferrerUrl=https://github.com/`r`nHostUrl=https://github.com/BlueFrozen/UTILITYZER/releases/download/v1.0.0/$($_.Name)" -ErrorAction Stop
-              Start-Sleep -Seconds 3
-              $bytes = [System.IO.File]::ReadAllBytes($to)
-              "DOWNLOAD ok       $($_.Name) $($bytes.Length)"
-            } catch { "DOWNLOAD BLOCKED  $($_.Name): $($_.Exception.Message)" }
+          Set-MpPreference -CloudBlockLevel Default
+          function Run ($exe, $arguments) {   # (CreateProcess: ShellExecute would show SmartScreen's question on a desktop nobody sees)
+            $i = [System.Diagnostics.ProcessStartInfo]::new($exe, $arguments); $i.UseShellExecute = $false
+            $p = [System.Diagnostics.Process]::Start($i)
+            if (-not $p.WaitForExit(60000)) { $p.Kill(); return "timed out" }
+            return $p.ExitCode
           }
-          try {
-            $p = Start-Process "C:\Downloads\UTILITYZER-1.0.0-Windows-Setup.exe" -ArgumentList "/S" -Wait -PassThru -ErrorAction Stop
-            "RUN installer exit code $($p.ExitCode)"
-          } catch { "RUN BLOCKED: $($_.Exception.Message)" }
-          Start-Sleep -Seconds 20
-          "installed: $(Test-Path 'C:\Program Files\Common Files\VST3\UTILITYZER.vst3\Contents\x86_64-win\UTILITYZER.vst3')"
-          Get-ChildItem C:\Downloads | Select-Object Name, Length | Format-Table | Out-String
-          "--- detections"
-          Get-MpThreatDetection | Select-Object ThreatID, Resources, InitialDetectionTime, DetectionSourceTypeID, ProcessName, ActionSuccess | Format-List | Out-String
-          Get-MpThreat | Select-Object ThreatName, SeverityID, Resources, IsActive, DidThreatExecute | Format-List | Out-String
+          "installer: $(Run 'C:\scan-Default\UTILITYZER-1.0.0-Windows-Setup.exe' '/S')"
+          $dll = "C:\Program Files\Common Files\VST3\UTILITYZER.vst3\Contents\x86_64-win\UTILITYZER.vst3"
+          Start-Sleep -Seconds 10
+          "installed: $(Test-Path $dll)"
+          $k32 = Add-Type -MemberDefinition '[DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] public static extern IntPtr LoadLibrary (string path);' -Name Kernel32 -Namespace Loader -PassThru
+          "loads: $($k32::LoadLibrary($dll) -ne [IntPtr]::Zero)"
+          Start-Sleep -Seconds 10
+          Get-MpThreatDetection | Select-Object ThreatID, Resources, ActionSuccess | Format-List | Out-String
+          Get-WinEvent -LogName "Microsoft-Windows-Windows Defender/Operational" -MaxEvents 60 | Where-Object { $_.Id -in 1006,1007,1008,1116,1117,1118,1119,1121,1122 } | Select-Object TimeCreated, Id, Message | Format-List | Out-String
           exit 0
