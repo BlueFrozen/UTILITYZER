@@ -1,0 +1,124 @@
+name: defender-check
+# Temporary: finds out which of the released Windows files Microsoft Defender flags, and why.
+on:
+  push:
+    branches: [defender-check]
+permissions:
+  contents: write   # (a draft release is only visible with write access; nothing is written)
+jobs:
+  variants:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: The released files, and the same installer built other ways
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -x
+          mkdir -p files/released src
+          gh release download v1.0.0 --repo "$GITHUB_REPOSITORY" --dir files/released -p '*Windows*'
+          (cd src && unzip -q ../files/released/UTILITYZER-1.0.0-Windows.zip)
+          S=$PWD/src/UTILITYZER-1.0.0-Windows
+          mkdir -p files/dll && cp "$S/UTILITYZER.vst3/Contents/x86_64-win/UTILITYZER.vst3" files/dll/UTILITYZER.vst3
+          sudo apt-get update -q && sudo apt-get install -y -q nsis wixl msitools > /dev/null
+          mkdir -p files/variants
+          make_it () { # name, target, compressor line
+            cp packaging/windows/UTILITYZER.nsi packaging/windows/v.nsi
+            sed -i "s/^Target .*/Target $2/; s/^SetCompressor .*/$3/" packaging/windows/v.nsi
+            grep -nE "^(Target|SetCompress)" packaging/windows/v.nsi
+            makensis -V1 -DVERSION=1.0.0 -DVST3_SRC="${4:-$S}" -DDOCS_DIR="$S" -DOUTFILE="$PWD/files/variants/$1.exe" packaging/windows/v.nsi
+          }
+          make_it x64-lzma-solid amd64-unicode "SetCompressor \/SOLID lzma"
+          make_it x86-lzma-solid x86-unicode "SetCompressor \/SOLID lzma"
+          make_it x64-zlib amd64-unicode "SetCompressor zlib"
+          make_it x86-zlib x86-unicode "SetCompressor zlib"
+          make_it x64-stored amd64-unicode "SetCompress off"
+          make_it x86-stored x86-unicode "SetCompress off"
+          # the installer alone: a text file in place of the plug-in
+          mkdir -p dummy/UTILITYZER.vst3/Contents/x86_64-win && echo "not a plug-in" > dummy/UTILITYZER.vst3/Contents/x86_64-win/UTILITYZER.vst3
+          make_it x64-lzma-NO-PLUGIN amd64-unicode "SetCompressor \/SOLID lzma" "$PWD/dummy"
+          make_it x86-lzma-NO-PLUGIN x86-unicode "SetCompressor \/SOLID lzma" "$PWD/dummy"
+          ls -la files/*
+      - uses: actions/upload-artifact@v4
+        with: { name: files, path: files }
+
+  clamav:
+    needs: variants
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: files, path: files }
+      - run: |
+          sudo apt-get update -q && sudo apt-get install -y -q clamav > /dev/null
+          sudo systemctl stop clamav-freshclam || true
+          sudo freshclam || true
+          clamscan -r --detect-pua=yes files | tail -40 || true
+
+  defender:
+    needs: variants
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: files, path: files }
+      - name: Defender as on a normal PC (cloud protection on), signatures up to date
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          Get-Service WinDefend, WdNisSvc, Sense -ErrorAction SilentlyContinue | Format-Table -AutoSize | Out-String
+          Set-Service WinDefend -StartupType Automatic -ErrorAction Continue
+          Start-Service WinDefend -ErrorAction Continue
+          Set-MpPreference -MAPSReporting Advanced -SubmitSamplesConsent SendSafeSamples -DisableBlockAtFirstSeen $false -DisableArchiveScanning $false -ErrorAction Continue
+          $mp = (Get-ChildItem "C:\ProgramData\Microsoft\Windows Defender\Platform\*\MpCmdRun.exe" -ErrorAction SilentlyContinue | Sort-Object FullName | Select-Object -Last 1).FullName
+          if (-not $mp) { $mp = "C:\Program Files\Windows Defender\MpCmdRun.exe" }
+          "MpCmdRun: $mp"
+          & $mp -SignatureUpdate
+          & $mp -ValidateMapsConnection
+          Get-MpComputerStatus | Select-Object AMRunningMode, AMServiceEnabled, AntivirusEnabled, RealTimeProtectionEnabled, IsTamperProtected, AMEngineVersion, AMProductVersion, AntivirusSignatureVersion, AntivirusSignatureLastUpdated | Format-List | Out-String
+          Get-MpPreference | Select-Object MAPSReporting, SubmitSamplesConsent, CloudBlockLevel, DisableBlockAtFirstSeen, DisableRealtimeMonitoring, ExclusionPath, PUAProtection | Format-List | Out-String
+      - name: Scan every file by hand
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          $mp = (Get-ChildItem "C:\ProgramData\Microsoft\Windows Defender\Platform\*\MpCmdRun.exe" -ErrorAction SilentlyContinue | Sort-Object FullName | Select-Object -Last 1).FullName
+          if (-not $mp) { $mp = "C:\Program Files\Windows Defender\MpCmdRun.exe" }
+          Get-ChildItem files -Recurse -File | ForEach-Object {
+            $out = & $mp -Scan -ScanType 3 -File $_.FullName -DisableRemediation 2>&1 | Out-String
+            $code = $LASTEXITCODE
+            $threat = ($out -split "`n" | Select-String "Threat|error|0x" | ForEach-Object { $_.ToString().Trim() }) -join " | "
+            "RESULT $code  $($_.Name)  $threat"
+          }
+          "--- detections"
+          Get-MpThreatDetection | Format-List | Out-String
+          Get-MpThreat | Format-List | Out-String
+          exit 0
+      - name: As a download (mark of the web) with real-time protection on
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          Set-MpPreference -DisableRealtimeMonitoring $false -DisableBehaviorMonitoring $false -DisableIOAVProtection $false -ErrorAction Continue
+          Remove-MpPreference -ExclusionPath "C:\", "D:\" -ErrorAction Continue
+          Start-Sleep -Seconds 5
+          (Get-MpComputerStatus).RealTimeProtectionEnabled
+          (Get-MpPreference).ExclusionPath
+          New-Item -ItemType Directory -Force C:\Downloads | Out-Null
+          Get-ChildItem files -Recurse -File | ForEach-Object {
+            $to = "C:\Downloads\$($_.Name)"
+            try {
+              Copy-Item $_.FullName $to -ErrorAction Stop
+              Set-Content -Path $to -Stream Zone.Identifier -Value "[ZoneTransfer]`r`nZoneId=3`r`nReferrerUrl=https://github.com/`r`nHostUrl=https://github.com/BlueFrozen/UTILITYZER/releases/download/v1.0.0/$($_.Name)" -ErrorAction Stop
+              Start-Sleep -Seconds 3
+              $bytes = [System.IO.File]::ReadAllBytes($to)
+              "DOWNLOAD ok       $($_.Name) $($bytes.Length)"
+            } catch { "DOWNLOAD BLOCKED  $($_.Name): $($_.Exception.Message)" }
+          }
+          try {
+            $p = Start-Process "C:\Downloads\UTILITYZER-1.0.0-Windows-Setup.exe" -ArgumentList "/S" -Wait -PassThru -ErrorAction Stop
+            "RUN installer exit code $($p.ExitCode)"
+          } catch { "RUN BLOCKED: $($_.Exception.Message)" }
+          Start-Sleep -Seconds 20
+          "installed: $(Test-Path 'C:\Program Files\Common Files\VST3\UTILITYZER.vst3\Contents\x86_64-win\UTILITYZER.vst3')"
+          Get-ChildItem C:\Downloads | Select-Object Name, Length | Format-Table | Out-String
+          "--- detections"
+          Get-MpThreatDetection | Select-Object ThreatID, Resources, InitialDetectionTime, DetectionSourceTypeID, ProcessName, ActionSuccess | Format-List | Out-String
+          Get-MpThreat | Select-Object ThreatName, SeverityID, Resources, IsActive, DidThreatExecute | Format-List | Out-String
+          exit 0
