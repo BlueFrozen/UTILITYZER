@@ -1,110 +1,32 @@
 name: defender-check
-# Temporary: finds out which of the released Windows files Microsoft Defender flags, and why.
+# Temporary: do the services the reference lookup uses answer a plain "UTILITYZER/1.0.0" user agent?
 on:
   push:
     branches: [defender-check]
 permissions:
-  contents: write   # (a draft release is only visible with write access; nothing is written)
-  actions: read
+  contents: read
 jobs:
-  variants:
+  useragent:
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - name: The released files, and the same installer built other ways
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Ask each service with the old and the new user agent
         run: |
-          set -x
-          mkdir -p files/released src
-          gh release download v1.0.0 --repo "$GITHUB_REPOSITORY" --dir files/released -p '*Windows*'
-          (cd src && unzip -q ../files/released/UTILITYZER-1.0.0-Windows.zip)
-          S=$PWD/src/UTILITYZER-1.0.0-Windows
-          mkdir -p files/dll && cp "$S/UTILITYZER.vst3/Contents/x86_64-win/UTILITYZER.vst3" files/dll/UTILITYZER.vst3
-          sudo apt-get update -q && sudo apt-get install -y -q nsis wixl msitools > /dev/null
-          mkdir -p files/variants
-          make_it () { # name, target, compressor line
-            cp packaging/windows/UTILITYZER.nsi packaging/windows/v.nsi
-            sed -i "s/^Target .*/Target $2/; s/^SetCompressor .*/$3/" packaging/windows/v.nsi
-            grep -nE "^(Target|SetCompress)" packaging/windows/v.nsi
-            makensis -V1 -DVERSION=1.0.0 -DVST3_SRC="${4:-$S}" -DDOCS_DIR="$S" -DOUTFILE="$PWD/files/variants/$1.exe" packaging/windows/v.nsi
+          new="UTILITYZER/1.0.0 (+https://github.com/BlueFrozen/UTILITYZER)"
+          old="Mozilla/5.0 (compatible; UTILITYZER/1.0.0; reference preview)"
+          ask () { # label, accept, url, pattern
+            for which in old new; do
+              ua="$old"; [ $which = new ] && ua="$new"
+              code=$(curl -sL --max-time 25 -A "$ua" -H "Accept: $2" -o body -w "%{http_code} %{content_type} %{size_download}" "$3" || true)
+              echo "$1 | $which | $code | $(grep -o "$4" body | sort | uniq -c | tr '\n' ' ')"
+            done
           }
-          make_it x64-lzma-solid amd64-unicode "SetCompressor \/SOLID lzma"
-          make_it x86-lzma-solid x86-unicode "SetCompressor \/SOLID lzma"
-          make_it x64-zlib amd64-unicode "SetCompressor zlib"
-          make_it x86-zlib x86-unicode "SetCompressor zlib"
-          make_it x64-stored amd64-unicode "SetCompress off"
-          make_it x86-stored x86-unicode "SetCompress off"
-          # the installer alone: a text file in place of the plug-in
-          mkdir -p dummy/UTILITYZER.vst3/Contents/x86_64-win && echo "not a plug-in" > dummy/UTILITYZER.vst3/Contents/x86_64-win/UTILITYZER.vst3
-          make_it x64-lzma-NO-PLUGIN amd64-unicode "SetCompressor \/SOLID lzma" "$PWD/dummy"
-          make_it x86-lzma-NO-PLUGIN x86-unicode "SetCompressor \/SOLID lzma" "$PWD/dummy"
-          mkdir -p files/earlier
-          gh run download 47457319662 --repo "$GITHUB_REPOSITORY" -n package-windows -D earlier || true
-          for f in earlier/*; do cp "$f" "files/earlier/EARLIER-$(basename "$f")" || true; done
-          ls -la files/*
-      - uses: actions/upload-artifact@v4
-        with: { name: files, path: files }
-
-  defender:
-    needs: variants
-    runs-on: windows-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/download-artifact@v4
-        with: { name: files, path: files }
-      - name: Defender as on a home PC, then stricter and stricter
-        shell: pwsh
-        timeout-minutes: 14
-        run: |
-          $ErrorActionPreference = "Continue"
-          $mp = "C:\ProgramData\Microsoft\Windows Defender\Platform\CurrentVersion\MpCmdRun.exe"
-          & $mp -SignatureUpdate | Out-Null
-          Set-MpPreference -MAPSReporting Advanced -SubmitSamplesConsent SendSafeSamples -DisableBlockAtFirstSeen $false -PUAProtection Enabled
-          Remove-MpPreference -ExclusionPath "C:\", "D:\"
-          Set-MpPreference -DisableRealtimeMonitoring $false -DisableBehaviorMonitoring $false -DisableIOAVProtection $false -DisableScriptScanning $false
-          foreach ($level in "Default", "High", "HighPlus") {
-            Set-MpPreference -CloudBlockLevel $level -CloudExtendedTimeout 50
-            Start-Sleep -Seconds 3
-            $pref = Get-MpPreference
-            "=== cloud level $level ($($pref.CloudBlockLevel)), PUA $($pref.PUAProtection), real-time $((Get-MpComputerStatus).RealTimeProtectionEnabled)"
-            Get-ChildItem files -Recurse -File | ForEach-Object {
-              $copy = "C:\scan-$level\$($_.Name)"
-              New-Item -ItemType Directory -Force "C:\scan-$level" | Out-Null
-              try {
-                Copy-Item $_.FullName $copy -ErrorAction Stop
-                Set-Content -Path $copy -Stream Zone.Identifier -Value "[ZoneTransfer]`r`nZoneId=3`r`nHostUrl=https://github.com/BlueFrozen/UTILITYZER/releases/download/v1.0.0/$($_.Name)" -ErrorAction Stop
-                $open = "readable"
-                [void][System.IO.File]::ReadAllBytes($copy)
-              } catch { $open = "BLOCKED: $($_.Exception.Message)" }
-              $out = & $mp -Scan -ScanType 3 -File $_.FullName -DisableRemediation 2>&1 | Out-String
-              $code = $LASTEXITCODE
-              $threat = ($out -split "`n" | Select-String "^\s*Threat\s+:|found no threats" | ForEach-Object { $_.ToString().Trim() -replace "Scanning .* found", "found" }) -join " | "
-              "RESULT $level  $code  $($_.Name)  $threat  [$open]"
-            }
-          }
-          "--- detections"
-          Get-MpThreatDetection | Select-Object ThreatID, Resources, ActionSuccess | Format-List | Out-String
-          Get-MpThreat | Select-Object ThreatName, SeverityID, Resources | Format-List | Out-String
-          exit 0
-      - name: Install with every protection on, load the plug-in, uninstall
-        shell: pwsh
-        timeout-minutes: 4
-        run: |
-          Set-MpPreference -CloudBlockLevel Default
-          function Run ($exe, $arguments) {   # (CreateProcess: ShellExecute would show SmartScreen's question on a desktop nobody sees)
-            $i = [System.Diagnostics.ProcessStartInfo]::new($exe, $arguments); $i.UseShellExecute = $false
-            $p = [System.Diagnostics.Process]::Start($i)
-            if (-not $p.WaitForExit(60000)) { $p.Kill(); return "timed out" }
-            return $p.ExitCode
-          }
-          "installer: $(Run 'C:\scan-Default\UTILITYZER-1.0.0-Windows-Setup.exe' '/S')"
-          $dll = "C:\Program Files\Common Files\VST3\UTILITYZER.vst3\Contents\x86_64-win\UTILITYZER.vst3"
-          Start-Sleep -Seconds 10
-          "installed: $(Test-Path $dll)"
-          $k32 = Add-Type -MemberDefinition '[DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] public static extern IntPtr LoadLibrary (string path);' -Name Kernel32 -Namespace Loader -PassThru
-          "loads: $($k32::LoadLibrary($dll) -ne [IntPtr]::Zero)"
-          Start-Sleep -Seconds 10
-          Get-MpThreatDetection | Select-Object ThreatID, Resources, ActionSuccess | Format-List | Out-String
-          Get-WinEvent -LogName "Microsoft-Windows-Windows Defender/Operational" -MaxEvents 60 | Where-Object { $_.Id -in 1006,1007,1008,1116,1117,1118,1119,1121,1122 } | Select-Object TimeCreated, Id, Message | Format-List | Out-String
-          exit 0
+          for id in 4cOdK2wGLETKBW3PvgPWqT 0VjIjW4GlUZAMYd2vXMi3b; do
+            ask "spotify page $id"  "text/html" "https://open.spotify.com/track/$id" 'og:audio\|og:title\|https://p.scdn.co/mp3-preview'
+            ask "spotify embed $id" "text/html" "https://open.spotify.com/embed/track/$id" 'audioPreview\|https://p.scdn.co/mp3-preview'
+            ask "spotify oembed $id" "application/json" "https://open.spotify.com/oembed?url=https%3A%2F%2Fopen.spotify.com%2Ftrack%2F$id" '"title"'
+          done
+          ask "deezer search" "application/json" "https://api.deezer.com/search?limit=15&q=artist%3A%22rick%20astley%22%20track%3A%22never%20gonna%20give%20you%20up%22" '"preview":"https'
+          ask "itunes" "application/json" "https://itunes.apple.com/lookup?id=1559523359&country=us" '"trackName"\|"collectionName"'
+          ask "youtube oembed" "application/json" "https://www.youtube.com/oembed?format=json&url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DdQw4w9WgXcQ" '"title"'
+          ask "soundcloud oembed" "application/json" "https://soundcloud.com/oembed?format=json&url=https%3A%2F%2Fsoundcloud.com%2Fforss%2Fflickermood" '"title"'
