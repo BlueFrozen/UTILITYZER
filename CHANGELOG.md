@@ -18,7 +18,7 @@ to 1.5.2 below), now under its final name, for Windows, macOS and Linux.
   it).
 - **Genre browser:** the 652 genres are in 8 families (*Hip-Hop & Rap*, *Electronic & Dance*, *Pop, R&B
   & Soul*, *Rock & Metal*, *Latin & Caribbean*, *Africa & World*, *Jazz, Blues & Country*, *Classical &
-  Soundtrack*) of two to four big groups each, instead of 48 small ones in nested menus. A click on
+  Soundtrack*) of two to four big groups each, instead of 54 small ones in nested menus. A click on
   the Feedback target opens them on one page: families on the left, groups as tabs, every genre of a
   group at once under small captions, and a strip that says who makes the genre and what to aim for.
   Typing searches genres and artists. The same page picks the genre tag of a new reference song.

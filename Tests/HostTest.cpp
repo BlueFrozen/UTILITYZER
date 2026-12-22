@@ -333,6 +333,7 @@ int main (int argc, char** argv)
             const double liveTail = plugin->getTailLengthSeconds();
             plugin->setNonRealtime (true);
             plugin->prepareToPlay (48000.0, 512);
+            run (*plugin, 48000.0, { 64 }, 1); // (JUCE's host announces the export with the first block)
             const double offlineTail = plugin->getTailLengthSeconds();
             check (liveTail >= 3.0 && liveTail < 10.0 && offlineTail == 0.0,
                    juce::String::formatted ("Tail as the host sees it: %.1f s live (the meters fall), %.1f s in an export", liveTail, offlineTail));

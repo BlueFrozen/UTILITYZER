@@ -230,6 +230,8 @@ Rows to watch first: **Bass vs mix**, **Bass impact** (LU of loudness the bass a
 
 Turn the player's volume normalisation off and its volume to 100 %. YouTube's web player turns loud songs down with no switch, so its loudness can read low (balance numbers are unaffected).
 
+**Before you export:** the file gets what you hear, except the A/B reference (exports always contain A). Switch off LISTEN, solo / mute, the Bass Room's LISTEN, **Δ** and the format preview unless you want them in the file.
+
 **Other workflows**
 - **What does this do?** Hover it; HOW IT WORKS has the full explanation.
 - **Untreated room or small speakers:** choose your gear in Bass Room > TIPS, read the FEEDBACK tab, check the note map for notes your room hides, and use MONO <120 in the Bass Room.

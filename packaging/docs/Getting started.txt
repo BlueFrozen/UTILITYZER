@@ -20,6 +20,9 @@ UTILITYZER 1.0.0 by AudioColor - getting started
    To judge your low end against real songs: Feedback panel > + REFERENCE, add 3-5 songs of your
    genre (a streaming link, an audio file, or a song played in your DAW), then pick them as the
    target, press RESET and play your mix from the start.
+   Before you export: the file gets what you hear, except the A/B reference (exports always
+   contain your master). Switch off LISTEN, solo / mute, the delta and the format preview unless
+   you want them in the file.
 
 4. Coming from the AudioColor pre-release builds
    It's the same plug-in under its final name: your sessions load with all their settings.
