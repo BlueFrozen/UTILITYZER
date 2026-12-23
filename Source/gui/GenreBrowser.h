@@ -67,7 +67,10 @@ public:
         return nullptr;
     }
     juce::Component& gridForTesting() noexcept    { return grid; }
-    juce::Rectangle<int> itemArea (int index) const { return grid.areas[(size_t) index]; }
+    juce::Rectangle<int> itemArea (int index) const
+    {
+        return juce::isPositiveAndBelow (index, (int) grid.areas.size()) ? grid.areas[(size_t) index] : juce::Rectangle<int>();
+    }
     bool fitsWithoutScrolling() const noexcept    { return grid.getHeight() <= viewport.getHeight(); }
     int getPaintsSoFar() const noexcept           { return paintsSoFar; }
 

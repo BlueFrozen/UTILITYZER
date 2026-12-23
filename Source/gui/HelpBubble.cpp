@@ -580,7 +580,7 @@ void Bubble::mouseExit (const juce::MouseEvent&)
 
 void Bubble::mouseUp (const juce::MouseEvent& e)
 {
-    if (e.mouseWasClicked() && entry != nullptr)
+    if (entry != nullptr && theme::wasClicked (*this, e))
         openDetails();
 }
 

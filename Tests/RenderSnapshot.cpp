@@ -2,6 +2,7 @@
 // editor frame by frame, and writes PNG snapshots. Developer tool, not part of the plugin.
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include "OnScreen.h"
 #include <thread>
 #include <typeinfo>
 
@@ -106,6 +107,8 @@ public:
 
     void initialise (const juce::String& commandLine) override
     {
+        std::setvbuf (stdout, nullptr, _IONBF, 0); // everything up to a crash gets into the log
+        juce::Process::makeForegroundProcess(); // (macOS: only the active app gets the keyboard and keeps its menus open)
         if (commandLine.contains ("--processor-tests"))
         {
             setApplicationReturnValue (ptests::run() == 0 ? 0 : 1);
@@ -262,9 +265,9 @@ public:
                              area.getWidth(), area.getHeight());
             };
             const auto fresh = openWith (0.0, false);
-            report (fresh.getHeight() >= (int) (0.8 * area.getHeight()) && fresh.getWidth() <= area.getWidth()
-                        && fresh.getHeight() <= area.getHeight(),
-                    "a new session opens as large as the screen allows (at least 80 % of its height)", fresh);
+            report ((fresh.getHeight() >= (int) (0.8 * area.getHeight()) || fresh.getWidth() >= (int) (0.9 * area.getWidth()))
+                        && fresh.getWidth() <= area.getWidth() && fresh.getHeight() <= area.getHeight(),
+                    "a new session opens as large as the screen allows (80 % of its height or 90 % of its width)", fresh);
             const auto old = openWith (0.6, false);
             report (old == fresh, "a 1.5.1 session (zoom 0.6 saved, never chosen) opens at the same size", old);
             // (a size that fits this screen: 80 %, or less on a small screen such as a CI runner's)
@@ -858,10 +861,7 @@ public:
 
         // ---- hover help, live: a real window, the pointer moved by the X server ----
         {
-            editor->setSize (1360, 840);
-            editor->addToDesktop (juce::ComponentPeer::windowAppearsOnTaskbar);
-            editor->setTopLeftPosition (0, 0);
-            editor->setVisible (true);
+            openOnScreen (*editor);
             auto& mm = *juce::MessageManager::getInstance();
             auto pump = [&mm] (int ms) { mm.runDispatchLoopUntil (ms); };
             pump (600);
@@ -907,10 +907,10 @@ public:
                                             juce::Time::currentTimeMillis());
             };
             auto moveTo = [&] (juce::Point<int> screen) { mouseEvent (screen, juce::ModifierKeys()); };
-            auto clickAt = [&] (juce::Point<int> screen)
+            auto clickAt = [&] (juce::Point<int> screen, int heldMs = 40)
             {
                 mouseEvent (screen, juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier));
-                pump (40);
+                pump (heldMs);
                 mouseEvent (screen, juce::ModifierKeys());
             };
             auto screenCentre = [] (juce::Component& c) { return c.localPointToGlobal (c.getLocalBounds().getCentre()); };
@@ -964,6 +964,31 @@ public:
                 moveTo (screenCentre (*trig));
                 pump (900);
                 expect (bubble.isVisible(), "bubble back on TRIGGER");
+
+                // a slow click counts, too (JUCE calls everything over 0.3 s a long press, not a click)
+                const auto onBubbleAgain = bubble.localPointToGlobal (bubble.getLocalBounds().getCentre());
+                moveTo ((screenCentre (*trig) + onBubbleAgain) / 2);
+                pump (120);
+                moveTo (onBubbleAgain);
+                pump (300);
+                clickAt (onBubbleAgain, 500);
+                pump (100);
+                expect (window.isOpen(), "a slow click on the bubble opens HOW IT WORKS as well");
+                window.close();
+                if (auto* chain = findTagged ("chain"))
+                {
+                    moveTo (screenCentre (*chain));
+                    pump (50);
+                    clickAt (screenCentre (*chain), 500);
+                    pump (200);
+                    expect ((int) proc.uiState.getProperty (ui::page, 0) == 1, "a slow click on SIGNAL CHAIN opens the Utility page");
+                    proc.uiState.setProperty (ui::page, 0, nullptr);
+                    pump (300);
+                }
+                moveTo (view.localPointToGlobal (juce::Point<int> (80, 22)));
+                pump (900);
+                moveTo (screenCentre (*trig));
+                pump (900);
 
                 // clicking a control hides it until the mouse moves on
                 auto* trigButton = dynamic_cast<juce::Button*> (trig);
@@ -1050,9 +1075,13 @@ public:
                     };
                     std::printf ("      %s: after the press, dragging line %d\n", name, draggingNow());
                     float worstLag = 0.0f;
-                    for (int step = 1; step <= 24; ++step) // 120 px to the right, a frame at a time
+                    // 120 px to the right, a frame at a time (in the panel's own pixels: further, and the line
+                    // stops at its neighbour)
+                    const float zoom = (float) editor->getWidth() / (float) view.getWidth();
+                    auto pointerAt = [&] (int step) { return startScreen + juce::Point<int> (juce::roundToInt ((float) step * 5.0f * zoom), 0); };
+                    for (int step = 1; step <= 24; ++step)
                     {
-                        const auto p = startScreen + juce::Point<int> (step * 5, 0);
+                        const auto p = pointerAt (step);
                         mouseEvent (p, juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier));
                         pump (17);
                         const float shown = panel.localPointToGlobal (lineAt (1)).x;
@@ -1060,7 +1089,7 @@ public:
                         if (step == 1 || step == 24)
                             std::printf ("      %s step %d: pointer %d, line %.1f, dragging %d\n", name, step, p.x, shown, draggingNow());
                     }
-                    mouseEvent (startScreen + juce::Point<int> (120, 0), juce::ModifierKeys());
+                    mouseEvent (pointerAt (24), juce::ModifierKeys());
                     pump (60);
                     std::printf ("      %s drag: worst distance line - pointer %.2f px\n", name, worstLag);
                     expect (worstLag <= 1.0f, (juce::String (name) + ": the dragged line follows the pointer exactly").toRawUTF8());

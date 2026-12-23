@@ -2,6 +2,7 @@
 // the mouse and keyboard. Part of AudioColorSnapshot; on its own: AudioColorSnapshot --genre-browser <dir>
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include "OnScreen.h"
 #include <set>
 
 namespace btests
@@ -56,12 +57,11 @@ int run (const juce::File& outDir)
     proc.prepareToPlay (48000.0, 512);
     std::unique_ptr<juce::AudioProcessorEditor> base (proc.createEditor());
     auto* editor = dynamic_cast<AudioColorEditor*> (base.get());
-    editor->setSize (1360, 840);
-    editor->addToDesktop (juce::ComponentPeer::windowAppearsOnTaskbar);
-    editor->setTopLeftPosition (0, 0);
-    editor->setVisible (true);
+    const auto bounds = onScreenBounds();
+    openOnScreen (*editor);
     auto pump = [] (int ms) { juce::MessageManager::getInstance()->runDispatchLoopUntil (ms); };
     pump (300);
+    std::printf ("      window %s, %s\n", bounds.toString().toRawUTF8(), juce::Process::isForegroundProcess() ? "the active app" : "NOT the active app");
 
     auto& view = editor->getView();
     auto& browser = view.getGenreBrowser();
@@ -473,7 +473,7 @@ int run (const juce::File& outDir)
     }
 
     // ---- the other menus and dialogs ----
-    editor->setSize (1360, 840);
+    editor->setSize (bounds.getWidth(), bounds.getHeight());
     pump (50);
     {
         area = "menus";
@@ -693,7 +693,7 @@ int run (const juce::File& outDir)
     }
 
     // ---- closing the plug-in window while it is open ----
-    editor->setSize (1360, 840);
+    editor->setSize (bounds.getWidth(), bounds.getHeight());
     pump (50);
     click (centre (*targetBox));
     expect (browser.isOpen(), "open once more");
@@ -708,10 +708,7 @@ int run (const juce::File& outDir)
         proc.uiState.setProperty (ui::page, 1, nullptr);
         proc.apvts.getParameter (ParamIDs::gainMatch)->setValueNotifyingHost (1.0f);
         base.reset (proc.createEditor());
-        base->setSize (1360, 840);
-        base->addToDesktop (juce::ComponentPeer::windowAppearsOnTaskbar);
-        base->setTopLeftPosition (0, 0);
-        base->setVisible (true);
+        openOnScreen (*base);
         pump (300);
         struct Order : juce::AudioProcessorParameter::Listener
         {
@@ -736,7 +733,7 @@ int run (const juce::File& outDir)
             send (p, none);
             send (p, left);
             send (p.translated (0.0f, -40.0f), left);
-            pump (60);
+            proc.finishGainMove(); // the link's part, now: the OS's own mouse events (no button held) would end this drag
         }
         const auto during = inOrder.log + "/" + outOrder.log;
         base->removeFromDesktop();

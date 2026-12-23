@@ -60,6 +60,7 @@ to 1.5.2 below), now under its final name, for Windows, macOS and Linux.
   - With UNITY GAIN on, going straight from one gain knob to the other told the DAW that the second
     knob was let go while it was still being turned, so recording its automation could stop halfway.
     And if the window closed in the middle of a drag, the DAW never heard that the control was let go.
+  - A slow click (held longer than 0.3 s) on the help bubble or on SIGNAL CHAIN did nothing.
   - The "..." menu, the A/B song menu and the lists of standard rates and word lengths looked like
     another program's.
   - On Macs with Apple Silicon a gain knob at 0 dB came back from a session as 0.0000004 dB
