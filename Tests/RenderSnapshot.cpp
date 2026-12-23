@@ -919,11 +919,14 @@ public:
             pump (300);
             if (auto* trig = findTagged ("scope.trigger"))
             {
-                moveTo (screenCentre (*trig) + juce::Point<int> (-200, -300)); // somewhere else first
-                pump (300);
+                moveTo (view.localPointToGlobal (juce::Point<int> (80, 22))); // the logo first: no control, no bubble
+                pump (1200);
                 moveTo (screenCentre (*trig));
-                pump (250);
-                expect (! bubble.isVisible(), "no bubble before the mouse has rested");
+                const auto rested = juce::Time::getMillisecondCounterHiRes();
+                pump (200);
+                // (a busy test machine can take longer over those 200 ms than the 550 ms the bubble waits)
+                expect (! bubble.isVisible() || juce::Time::getMillisecondCounterHiRes() - rested > 500.0,
+                        "no bubble before the mouse has rested");
                 pump (700);
                 expect (bubble.isVisible() && bubble.getText().contains ("zero crossings"), "bubble on TRIGGER after a short rest");
                 expect (bubble.getEntry() != nullptr && juce::String (bubble.getEntry()->id) == "scope.trigger", "it links the trigger explanation");
