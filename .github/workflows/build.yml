@@ -320,7 +320,8 @@ jobs:
           "custom folder / update / uninstall: OK"
 
   # On Apple Silicon and on an Intel Mac: the plug-in holds the code for both, and each half is tested on
-  # the machine that runs it. (Both build the same universal package; the release takes the first one's.)
+  # the machine that runs it. Both build the same universal package; the release takes the Intel Mac's,
+  # because GitHub is short of Apple Silicon machines at times (see the release job).
   macos:
     strategy:
       fail-fast: false
@@ -382,7 +383,7 @@ jobs:
           sudo pkgutil --forget com.audiocolor.utilityzer.vst3
 
       - uses: actions/upload-artifact@v4
-        if: matrix.runner == 'macos-latest'
+        if: matrix.runner == 'macos-26-intel'
         with:
           name: package-macos
           path: |
@@ -397,8 +398,14 @@ jobs:
             screenshots-macos
             pluginval-macos
 
+  # Everything passed. One exception: a Mac job for which GitHub had no machine within 15 minutes ends as
+  # "cancelled", not as "failure", and doesn't stand in the way ("Re-run failed jobs" tries it again).
   release:
     needs: [linux, macos, package-windows, installer-test-windows, defender-scan]
+    if: >-
+      ${{ always() && needs.macos.result != 'failure' && needs.linux.result == 'success'
+      && needs.package-windows.result == 'success' && needs.installer-test-windows.result == 'success'
+      && needs.defender-scan.result == 'success' }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -413,6 +420,9 @@ jobs:
 
       - name: Source archive and checksums
         run: |
+          for f in Windows-Setup.exe Windows.zip macOS.pkg macOS.zip Linux-x86_64.tar.gz; do
+            test -f "release/UTILITYZER-$VERSION-$f" || { echo "::error::UTILITYZER-$VERSION-$f is missing"; exit 1; }
+          done
           git archive --format=zip --prefix=UTILITYZER-${VERSION}-source/ -o release/UTILITYZER-${VERSION}-source.zip HEAD
           cd release
           sha256sum * > SHA256SUMS.txt
