@@ -24,10 +24,13 @@ jobs:
       - name: Run it
         run: |
           app=$PWD/build/AudioColorSnapshot_artefacts/RelWithDebInfo/AudioColorSnapshot.app/Contents/MacOS/AudioColorSnapshot
-          for i in 1 2 3; do
+          system_profiler SPDisplaysDataType | grep -i "resolution\|looks like" || true
+          for i in 1 2; do
             code=0; "$app" --genre-browser "$PWD/shots" > out$i.txt 2>&1 || code=$?
-            echo "=== run $i: exit $code"; tail -6 out$i.txt; grep "FAIL" out$i.txt || true
+            echo "=== genre browser, run $i: exit $code"; cat out$i.txt
           done
+          code=0; "$app" "$PWD/shots-all" > full.txt 2>&1 || code=$?
+          echo "=== everything: exit $code"; cat full.txt
       - name: The crash reports
         if: always()
         run: |
@@ -47,9 +50,3 @@ jobs:
                   print(k, im, fr.get("symbol", hex(fr.get("imageOffset", 0))), "+", fr.get("symbolLocation", ""), fr.get("sourceFile", ""), fr.get("sourceLine", ""))
           PY
           python3 report.py
-      - name: Under the debugger
-        if: always()
-        run: |
-          app=$PWD/build/AudioColorSnapshot_artefacts/RelWithDebInfo/AudioColorSnapshot.app/Contents/MacOS/AudioColorSnapshot
-          sudo DevToolsSecurity -enable || true
-          sudo lldb -b -o run -k "bt 45" -k "frame variable" -k "register read" -k quit -- "$app" --genre-browser "$PWD/shots" 2>&1 | tail -140

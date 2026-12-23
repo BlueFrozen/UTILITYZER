@@ -56,9 +56,16 @@ int run (const juce::File& outDir)
     proc.prepareToPlay (48000.0, 512);
     std::unique_ptr<juce::AudioProcessorEditor> base (proc.createEditor());
     auto* editor = dynamic_cast<AudioColorEditor*> (base.get());
-    editor->setSize (1360, 840);
+    // as large as the pictures want it, but on the screen as a whole (a test machine's can be small): macOS
+    // asks its window server what is under the mouse, and off the screen there is nothing
+    const auto* display = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay();
+    const auto screenArea = display != nullptr ? display->userArea : juce::Rectangle<int> (1360, 840);
+    const double fit = juce::jlimit (0.6, 1.0, juce::jmin (screenArea.getWidth() / 1360.0, screenArea.getHeight() / 840.0));
+    const juce::Point<int> fullSize (juce::roundToInt (1360 * fit), juce::roundToInt (840 * fit));
+    std::printf ("      screen %s, window %s\n", screenArea.toString().toRawUTF8(), fullSize.toString().toRawUTF8());
+    editor->setSize (fullSize.x, fullSize.y);
     editor->addToDesktop (juce::ComponentPeer::windowAppearsOnTaskbar);
-    editor->setTopLeftPosition (0, 0);
+    editor->setTopLeftPosition (screenArea.getTopLeft());
     editor->setVisible (true);
     auto pump = [] (int ms) { juce::MessageManager::getInstance()->runDispatchLoopUntil (ms); };
     pump (300);
@@ -473,7 +480,7 @@ int run (const juce::File& outDir)
     }
 
     // ---- the other menus and dialogs ----
-    editor->setSize (1360, 840);
+    editor->setSize (fullSize.x, fullSize.y);
     pump (50);
     {
         area = "menus";
@@ -693,7 +700,7 @@ int run (const juce::File& outDir)
     }
 
     // ---- closing the plug-in window while it is open ----
-    editor->setSize (1360, 840);
+    editor->setSize (fullSize.x, fullSize.y);
     pump (50);
     click (centre (*targetBox));
     expect (browser.isOpen(), "open once more");
@@ -708,9 +715,9 @@ int run (const juce::File& outDir)
         proc.uiState.setProperty (ui::page, 1, nullptr);
         proc.apvts.getParameter (ParamIDs::gainMatch)->setValueNotifyingHost (1.0f);
         base.reset (proc.createEditor());
-        base->setSize (1360, 840);
+        base->setSize (fullSize.x, fullSize.y);
         base->addToDesktop (juce::ComponentPeer::windowAppearsOnTaskbar);
-        base->setTopLeftPosition (0, 0);
+        base->setTopLeftPosition (screenArea.getTopLeft());
         base->setVisible (true);
         pump (300);
         struct Order : juce::AudioProcessorParameter::Listener
