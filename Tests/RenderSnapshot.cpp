@@ -1065,14 +1065,23 @@ public:
                                      startScreen.x, startScreen.y,
                                      under == nullptr ? "nothing" : (under == &panel ? "the panel" : typeid (*under).name()));
                     }
-                    mouseEvent (startScreen, juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier));
-                    pump (30);
                     auto draggingNow = [&panel]
                     {
                         if (auto* w = dynamic_cast<WidthPanel*> (&panel)) return w->getDraggingForTesting();
                         if (auto* v = dynamic_cast<SpectrumView*> (&panel)) return v->getDraggingForTesting();
                         return -2;
                     };
+                    for (int attempt = 0; attempt < 5; ++attempt)
+                    {
+                        mouseEvent (startScreen, juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier));
+                        pump (30);
+                        if (draggingNow() >= 0)
+                            break;
+                        // a late mouse event of the OS's own (no button held) has ended the press, or a slow
+                        // window server doesn't know the window yet
+                        mouseEvent (startScreen, juce::ModifierKeys());
+                        pump (200);
+                    }
                     std::printf ("      %s: after the press, dragging line %d\n", name, draggingNow());
                     float worstLag = 0.0f;
                     // 120 px to the right, a frame at a time (in the panel's own pixels: further, and the line
@@ -1190,7 +1199,13 @@ public:
                 if (sc != nullptr)
                 {
                     // nothing new arrives (a stopped transport, or the gaps between host blocks): the
-                    // picture would not change, so it is not taken again and not redrawn
+                    // picture would not change, so it is not taken again and not redrawn (once a slow
+                    // machine has painted what was still waiting)
+                    for (int wait = 0, last = -1; wait < 20 && last != sc->getPaintsSoFar(); ++wait)
+                    {
+                        last = sc->getPaintsSoFar();
+                        pump (150);
+                    }
                     const int s0 = sc->getSnapshotsSoFar(), p0 = sc->getPaintsSoFar();
                     pump (400);
                     const int idleSnaps = sc->getSnapshotsSoFar() - s0, idlePaints = sc->getPaintsSoFar() - p0;

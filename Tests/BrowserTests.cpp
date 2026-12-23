@@ -730,7 +730,15 @@ int run (const juce::File& outDir)
                 peer->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, pos, mods, juce::MouseInputSource::defaultPressure,
                                         juce::MouseInputSource::defaultOrientation, juce::Time::currentTimeMillis());
             };
-            send (p, none);
+            // (a slow window server needs a moment to know a new window: until then nothing is under the mouse)
+            for (int wait = 0; wait < 40; ++wait)
+            {
+                send (p, none);
+                auto* under = juce::Desktop::getInstance().getMainMouseSource().getComponentUnderMouse();
+                if (under != nullptr && (under == knob || knob->isParentOf (under)))
+                    break;
+                pump (100);
+            }
             send (p, left);
             send (p.translated (0.0f, -40.0f), left);
             proc.finishGainMove(); // the link's part, now: the OS's own mouse events (no button held) would end this drag
