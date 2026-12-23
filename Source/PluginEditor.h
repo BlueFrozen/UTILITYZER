@@ -51,6 +51,7 @@ public:
     void openSystemPanel();
     CoachPanel& getCoachPanel() noexcept { return coachPanel; }
     GenreBrowser& getGenreBrowser() noexcept { return genreBrowser; }
+    ConfirmBox& getConfirmBox() noexcept { return confirmBox; }
     juce::LookAndFeel& getLookAndFeelInstance() noexcept { return lnf; }
 
     help::Bubble& getHelpBubble() noexcept { return helpBubble; }
@@ -118,6 +119,7 @@ private:
     ReferenceDialog referenceDialog; // overlays, on top of everything
     SystemPanel systemPanel;
     GenreBrowser genreBrowser;       // (also opens from the reference dialog)
+    ConfirmBox confirmBox;
 
     // hover help: a translucent bubble on every control, and the detailed window behind it
     help::Window helpWindow;

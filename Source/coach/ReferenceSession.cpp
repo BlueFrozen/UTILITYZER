@@ -719,7 +719,7 @@ void ReferenceSession::fileLoop (Worker& w, const juce::File& file)
         {
             for (auto* k : keys)
             {
-                const auto v = reader->metadataValues.getValue (k, {}).trim();
+                const auto v = links::oneLine (reader->metadataValues.getValue (k, {}));
                 if (v.isNotEmpty())
                     return v;
             }
@@ -919,8 +919,8 @@ void ReferenceSession::previewLoop (Worker& w, const links::LinkInfo& link, juce
         const juce::ScopedLock sl (lock);
         fileInfo = {};
         fileInfo.fileName = "30-second preview (" + p.service + ")";
-        fileInfo.title = p.title;
-        fileInfo.artist = p.artist;
+        fileInfo.title = links::oneLine (p.title);
+        fileInfo.artist = links::oneLine (p.artist);
         fileInfo.previewService = p.service;
         fileInfo.songSeconds = p.seconds;
         fileInfo.sampleRate = reader->sampleRate;

@@ -97,6 +97,7 @@ void PreviewPanel::showStandardValues (bool rates)
         return;
     const double current = param->convertFrom0to1 (param->getValue());
     juce::PopupMenu m;
+    m.setLookAndFeel (&getLookAndFeel());
     std::vector<double> values;
     auto add = [&] (double v, const juce::String& text)
     {

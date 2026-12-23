@@ -207,8 +207,7 @@ void GenreBrowser::close()
 {
     if (! isVisible())
         return;
-    if (hasKeyboardFocus (true))
-        giveAwayKeyboardFocus(); // the DAW's keys (space bar...) work again
+    theme::releaseKeyboard (*this); // the DAW's keys (space bar...) work again
     setVisible (false);
     backdrop = {};
     request = {};

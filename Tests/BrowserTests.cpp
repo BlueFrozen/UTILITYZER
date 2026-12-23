@@ -9,10 +9,11 @@ namespace btests
 namespace
 {
 int failures = 0;
+const char* area = "genre browser";
 
 void expect (bool ok, const juce::String& what)
 {
-    std::printf ("%s  genre browser: %s\n", ok ? "PASS" : "FAIL", what.toRawUTF8());
+    std::printf ("%s  %s: %s\n", ok ? "PASS" : "FAIL", area, what.toRawUTF8());
     failures += ok ? 0 : 1;
 }
 
@@ -43,6 +44,7 @@ T* findShowing (juce::Component& root, const std::function<bool (T&)>& accept)
 int run (const juce::File& outDir)
 {
     failures = 0;
+    area = "genre browser";
     const auto& lib = coach::GenreLibrary::get();
     const auto libraryFileBefore = coach::ReferenceLibrary::fileOverride();
     const auto libFile = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("audiocolor_browser_references.xml");
@@ -468,6 +470,170 @@ int run (const juce::File& outDir)
         if (size.x == 816)
             writePng (*editor, outDir, "audiocolor_genres_small.png");
         browser.close();
+    }
+
+    // ---- the other menus and dialogs ----
+    editor->setSize (1360, 840);
+    pump (50);
+    {
+        area = "menus";
+        auto& desktop = juce::Desktop::getInstance();
+        const int windowsBefore = desktop.getNumComponents();
+        auto menuLook = [&] (juce::Component& button, const juce::String& name, const juce::String& picture)
+        {
+            click (centre (button));
+            pump (150);
+            auto* menu = desktop.getNumComponents() > windowsBefore ? desktop.getComponent (desktop.getNumComponents() - 1) : nullptr;
+            expect (menu != nullptr && dynamic_cast<theme::LookAndFeel*> (&menu->getLookAndFeel()) != nullptr, name + " opens in the plug-in's own look");
+            if (menu != nullptr)
+                writePng (*menu, outDir, picture);
+            juce::PopupMenu::dismissAllActiveMenus();
+            pump (150);
+        };
+        auto button = [] (juce::Component& panel, const juce::String& text)
+        {
+            return findShowing<juce::TextButton> (panel, [&text] (juce::TextButton& b) { return b.getButtonText() == text; });
+        };
+        if (auto* b = button (view.getCoachPanel(), "..."))
+            menuLook (*b, "the reference library's menu", "audiocolor_menu_library.png");
+        else
+            expect (false, "no \"...\" button");
+        if (auto* b = button (view.getABPanel(), "LOAD"))
+            menuLook (*b, "the A/B song menu", "audiocolor_menu_ab.png");
+        else
+            expect (false, "no LOAD button");
+        proc.uiState.setProperty (ui::page, 1, nullptr);
+        pump (300);
+        for (auto* tip : { "Standard sample rates", "Standard word lengths" })
+            if (auto* b = findShowing<juce::TextButton> (view, [tip] (juce::TextButton& t) { return t.getTooltip().startsWith (tip); }))
+                menuLook (*b, "the list of " + juce::String (tip).toLowerCase(), "audiocolor_menu_" + juce::String (tip).fromLastOccurrenceOf (" ", false, false) + ".png");
+            else
+                expect (false, juce::String (tip) + ": no such button");
+        proc.uiState.setProperty (ui::page, 0, nullptr);
+        pump (300);
+
+        // a dialog that closes gives the keyboard back to the DAW, not to some control behind it
+        area = "dialogs";
+        auto focus = [] { return juce::Component::getCurrentlyFocusedComponent(); };
+        auto nameOf = [] (juce::Component* c) { return c == nullptr ? juce::String ("nothing") : juce::String (typeid (*c).name()) + " \"" + c->getName() + "\""; };
+        auto givesKeysBack = [&] (juce::Component& dialog, const juce::String& name)
+        {
+            pump (100);
+            const bool had = focus() != nullptr && (focus() == &dialog || dialog.isParentOf (focus()));
+            if (auto* peer = editor->getPeer(); had && peer != nullptr)
+                peer->handleKeyPress (juce::KeyPress (juce::KeyPress::escapeKey));
+            else
+                dialog.keyPressed (juce::KeyPress (juce::KeyPress::escapeKey));
+            pump (100);
+            expect (! dialog.isVisible() && focus() == nullptr, name + ": Esc closes it, and the keyboard goes back to the DAW (focus: " + nameOf (focus()) + ")");
+        };
+        view.openHelp ("lufs");
+        givesKeysBack (view.getHelpWindow(), "HOW IT WORKS");
+        editor->openSystemPanel();
+        givesKeysBack (view.getSystemPanel(), "the \"i\" panel");
+        view.getCoachPanel().onAddReference ("Rage", { "Rage" });
+        givesKeysBack (view.getReferenceDialog(), "+ REFERENCE");
+
+        // the genre browser over the reference dialog: the first Esc closes the browser, the second the dialog
+        view.getCoachPanel().onAddReference ("Rage", { "Rage" });
+        pump (100);
+        if (auto* tag = findShowing<PickerBox> (view.getReferenceDialog(), [] (PickerBox&) { return true; }))
+            tag->showPopup();
+        pump (100);
+        const bool both = browser.isOpen() && view.getReferenceDialog().isVisible();
+        key (juce::KeyPress (juce::KeyPress::escapeKey));
+        pump (100);
+        expect (both && ! browser.isOpen() && view.getReferenceDialog().isVisible(), "Esc in the genre browser returns to the dialog under it");
+        givesKeysBack (view.getReferenceDialog(), "+ REFERENCE after that");
+
+        // PASTE takes the link out of a share text of several lines
+        juce::SystemClipboard::copyTextToClipboard ("A Song by Some Artist\r\nhttps://youtu.be/dQw4w9WgXcQ\r\nsent from my phone");
+        pump (100);
+        if (juce::SystemClipboard::getTextFromClipboard().contains ("youtu.be")) // (there may be no clipboard here)
+        {
+            coach::ReferenceSession::fetchHookForTesting() = [] (const juce::String&, juce::MemoryBlock&) { return false; };
+            auto& dialog = view.getReferenceDialog();
+            view.getCoachPanel().onAddReference ("Rage", { "Rage" });
+            pump (100);
+            if (auto* b = button (dialog, "PASTE"))
+                click (centre (*b));
+            auto* field = findShowing<juce::TextEditor> (dialog, [] (juce::TextEditor& e) { return e.getText().contains ("youtu.be"); });
+            auto* open = button (dialog, "OPEN SONG");
+            expect (field != nullptr && field->getText() == "https://youtu.be/dQw4w9WgXcQ" && open != nullptr && open->isEnabled(),
+                    "PASTE finds the link in a share text (" + (field != nullptr ? field->getText() : juce::String ("no link")) + ")");
+            if (field != nullptr)
+                field->setText ({}, true);
+            pump (100);
+            dialog.close();
+            coach::ReferenceSession::fetchHookForTesting() = nullptr;
+        }
+
+        // the question before songs are deleted: in the plug-in's window (a message box of its own can end
+        // up behind the DAW, with the plug-in waiting for it), and only DELETE deletes
+        {
+            coach::ReferenceLibrary mine;
+            mine.load();
+            for (auto* name : { "Demo Song Three", "Demo Song Four" })
+            {
+                coach::Reference r;
+                r.name = name;
+                r.artist = "Demo Artist";
+                r.tag = "Plugg";
+                mine.add (r);
+            }
+            mine.save();
+            const auto song = "ref:" + mine.withTag ("Plugg").front()->id;
+            auto songs = []
+            {
+                coach::ReferenceLibrary l;
+                l.load();
+                return (int) l.getAll().size();
+            };
+            const int before = songs();
+            auto& box = view.getConfirmBox();
+            auto& coach = view.getCoachPanel();
+            coach.referenceSaved (song, "saved");
+            pump (50);
+
+            if (auto* b = button (coach, "...")) // through the menu: its first entry
+            {
+                click (centre (*b));
+                pump (150);
+                if (desktop.getNumComponents() > windowsBefore)
+                {
+                    juce::Component::SafePointer<juce::Component> menu (desktop.getComponent (desktop.getNumComponents() - 1));
+                    for (int k : { juce::KeyPress::downKey, juce::KeyPress::returnKey })
+                        if (menu != nullptr)
+                            menu->keyPressed (juce::KeyPress (k));
+                }
+                pump (300);
+            }
+            expect (box.isOpen() && desktop.getNumComponents() == windowsBefore && juce::Component::getNumCurrentlyModalComponents() == 0,
+                    "Delete in the reference menu asks first, inside the plug-in's window");
+            writePng (*editor, outDir, "audiocolor_delete.png");
+            givesKeysBack (box, "DELETE REFERENCE SONG");
+            coach.askToDelete (song);
+            pump (50);
+            if (auto* b = button (box, "CANCEL"))
+                click (centre (*b));
+            const bool cancelled = ! box.isOpen();
+            coach.askToDelete (song);
+            pump (50);
+            click (view.localPointToGlobal (juce::Point<int> (30, 30)));
+            expect (cancelled && ! box.isOpen() && songs() == before, "Esc, CANCEL and a click outside delete nothing");
+            coach.askToDelete (song);
+            pump (50);
+            if (auto* b = button (box, "DELETE"))
+                click (centre (*b));
+            expect (! box.isOpen() && songs() == before - 1 && target() == "avg:Plugg", "DELETE deletes that song (target now " + target() + ")");
+            coach.askToDelete ("avg:Plugg");
+            pump (50);
+            box.keyPressed (juce::KeyPress (juce::KeyPress::returnKey));
+            expect (! box.isOpen() && songs() == before - 2 && target() == "preset:Plugg", "Enter confirms, too (target now " + target() + ")");
+            coach.askToDelete ("ref:nothing like that");
+            expect (! box.isOpen(), "a song that is gone already: no question");
+        }
+        area = "genre browser";
     }
 
     // ---- closing the plug-in window while it is open ----

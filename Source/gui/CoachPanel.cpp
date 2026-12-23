@@ -345,6 +345,7 @@ void CoachPanel::showMenu()
     const auto key = currentKey();
 
     juce::PopupMenu m;
+    m.setLookAndFeel (&getLookAndFeel());
     juce::String openUrl, abPath;
     if (key.startsWith ("ref:"))
         if (auto* r = library.find (key.fromFirstOccurrenceOf ("ref:", false, false)))
@@ -370,7 +371,8 @@ void CoachPanel::showMenu()
     }
     m.addItem (3, "Show reference library file");
     m.addSeparator();
-    m.addItem (4, juce::String ((int) library.getAll().size()) + " reference songs saved on this computer", false, false);
+    const int saved = (int) library.getAll().size();
+    m.addItem (4, juce::String (saved) + (saved == 1 ? " reference song" : " reference songs") + " saved on this computer", false, false);
 
     juce::Component::SafePointer<CoachPanel> safe (this);
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&menuButton), [safe, key, openUrl, abPath] (int result)
@@ -398,20 +400,35 @@ void CoachPanel::showMenu()
             return;
         }
 
-        const juce::String what = result == 1 ? "this reference song" : "all references with this genre tag";
-        juce::AlertWindow::showAsync (juce::MessageBoxOptions()
-                                          .withIconType (juce::MessageBoxIconType::QuestionIcon)
-                                          .withTitle ("Delete references")
-                                          .withMessage ("Delete " + what + " from the library? This can't be undone.")
-                                          .withButton ("Delete")
-                                          .withButton ("Cancel"),
-                                      [safe, key] (int choice)
-        {
-            if (safe == nullptr || choice != 1)
-                return;
-            safe->deleteReferences (key);
-        });
+        safe->askToDelete (key);
     });
+}
+
+void CoachPanel::askToDelete (const juce::String& key)
+{
+    ConfirmBox::Request r;
+    if (key.startsWith ("ref:"))
+    {
+        const auto* song = library.find (key.fromFirstOccurrenceOf ("ref:", false, false));
+        if (song == nullptr)
+            return;
+        r.title = "DELETE REFERENCE SONG";
+        r.message = "Delete '" + song->displayName() + "' from your reference songs? This can't be undone.";
+    }
+    else
+    {
+        const auto tag = key.fromFirstOccurrenceOf ("avg:", false, false);
+        const auto n = library.withTag (tag).size();
+        if (n == 0)
+            return;
+        r.title = "DELETE REFERENCE SONGS";
+        r.message = (n == 1 ? juce::String ("Delete the") : "Delete all " + juce::String ((int) n)) + " '" + tag + "' "
+                    + (n == 1 ? "song" : "songs") + " from your reference songs? This can't be undone.";
+    }
+    r.action = "DELETE";
+    r.onConfirm = [this, key] { deleteReferences (key); };
+    if (onConfirm)
+        onConfirm (std::move (r));
 }
 
 void CoachPanel::deleteReferences (const juce::String& key)

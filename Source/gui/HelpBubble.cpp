@@ -185,6 +185,7 @@ void Window::open (const Entry& e, juce::Component& host)
 
 void Window::close()
 {
+    theme::releaseKeyboard (*this);
     setVisible (false);
     backdrop = {};
     entry = nullptr;

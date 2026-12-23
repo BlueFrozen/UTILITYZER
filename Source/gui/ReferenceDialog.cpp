@@ -69,7 +69,10 @@ ReferenceDialog::ReferenceDialog (AudioColorProcessor& p) : proc (p), session (p
 
     pasteButton.onClick = [this]
     {
-        linkEditor.setText (juce::SystemClipboard::getTextFromClipboard().trim(), false);
+        // apps share a link with text around it, often on lines of its own: this field has one line
+        const auto text = juce::SystemClipboard::getTextFromClipboard();
+        const auto link = coach::links::firstLink (text);
+        linkEditor.setText (coach::links::oneLine (coach::links::parseLink (link).isValid() ? link : text), false);
         linkEdited();
     };
     pasteButton.setTooltip ("Paste the link from the clipboard");
@@ -118,6 +121,8 @@ ReferenceDialog::ReferenceDialog (AudioColorProcessor& p) : proc (p), session (p
     artistEditor.onTextChange = [this] { storeDraft(); };
     addAndMakeVisible (nameEditor);
     addAndMakeVisible (artistEditor);
+    for (auto* e : { &linkEditor, &nameEditor, &artistEditor })
+        e->onEscapeKey = [this] { close(); }; // (a text field keeps the key to itself)
 
     tagBox.setEditableText (true);
     tagBox.setTooltip ("Genre tag: pick one from the genre library or type any genre. "
@@ -198,6 +203,7 @@ void ReferenceDialog::close()
 {
     storeDraft();
     stopTimer();
+    theme::releaseKeyboard (*this);
     setVisible (false);
 }
 
@@ -371,8 +377,9 @@ void ReferenceDialog::applyMetadata (const coach::links::Metadata& md)
     repaint();
 }
 
-void ReferenceDialog::setAutoField (juce::TextEditor& ed, juce::String& lastAuto, const juce::String& value)
+void ReferenceDialog::setAutoField (juce::TextEditor& ed, juce::String& lastAuto, const juce::String& text)
 {
+    const auto value = coach::links::oneLine (text);
     // never overwrite what the user typed
     if (ed.getText().trim().isEmpty() || ed.getText() == lastAuto)
     {

@@ -186,6 +186,7 @@ void ABPanel::chooseFile()
 void ABPanel::showLoadMenu()
 {
     juce::PopupMenu m;
+    m.setLookAndFeel (&getLookAndFeel());
     m.addItem (1, "Open an audio file...");
 
     // your reference songs that came from audio files, newest first

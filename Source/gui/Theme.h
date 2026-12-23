@@ -219,6 +219,24 @@ inline juce::Image frostedCopy (juce::Component& c)
     return img;
 }
 
+/** To call when a dialog or page over the window closes, before it hides: the keyboard goes to the one
+    still open under it, else back to the DAW. (Left to JUCE it goes to the first button behind the
+    dialog, and the arrow keys or Enter then work the plug-in instead of the DAW.) */
+inline void releaseKeyboard (juce::Component& closing)
+{
+    if (! closing.hasKeyboardFocus (true))
+        return;
+    closing.giveAwayKeyboardFocus();
+    if (auto* parent = closing.getParentComponent())
+        for (int i = parent->getNumChildComponents(); --i >= 0;)
+            if (auto* c = parent->getChildComponent (i);
+                c != &closing && c->isVisible() && c->getWantsKeyboardFocus() && c->getBounds() == parent->getLocalBounds())
+            {
+                c->grabKeyboardFocus();
+                return;
+            }
+}
+
 /** The background of a full-window overlay: the frosted copy, darkened toward the edges. */
 inline void paintFrosted (juce::Graphics& g, juce::Rectangle<float> area, const juce::Image& frosted)
 {

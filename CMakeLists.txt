@@ -118,6 +118,7 @@ set(AUDIOCOLOR_SOURCES
     Source/gui/DeltaPanel.cpp
     Source/gui/ReferenceDialog.cpp
     Source/gui/GenreBrowser.cpp
+    Source/gui/ConfirmBox.cpp
     Source/gui/ABPanel.cpp
     Source/gui/SystemPanel.cpp
     Source/gui/HelpTexts.cpp

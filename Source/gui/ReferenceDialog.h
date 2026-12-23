@@ -71,7 +71,7 @@ private:
     bool currentMeasurement (coach::ReferenceMetrics& m, juce::String& why) const;
     bool dawMeasurement (coach::ReferenceMetrics& m, juce::String& why) const;
     void storeDraft();
-    void setAutoField (juce::TextEditor& ed, juce::String& lastAuto, const juce::String& value);
+    void setAutoField (juce::TextEditor& ed, juce::String& lastAuto, const juce::String& text);
     void paintLinkSource (juce::Graphics&, juce::Rectangle<float>);
     void paintFileSource (juce::Graphics&, juce::Rectangle<float>);
     void paintDawSource (juce::Graphics&, juce::Rectangle<float>);

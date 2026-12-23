@@ -166,8 +166,14 @@ AudioColorView::AudioColorView (AudioColorProcessor& p)
 
     // ---- the genre browser: the target to judge against, and the genre tag of a new reference ----
     coachPanel.onBrowse = [this] (GenreBrowser::Request r) { openGenreBrowser (std::move (r)); };
+    coachPanel.onConfirm = [this] (ConfirmBox::Request r)
+    {
+        helpBubble.dismiss();
+        confirmBox.ask (std::move (r));
+    };
     referenceDialog.onBrowse = [this] (GenreBrowser::Request r) { openGenreBrowser (std::move (r)); };
     addChildComponent (genreBrowser);
+    addChildComponent (confirmBox);
 
     // the Bass Room's genre scales and tips judge against the Feedback panel's target
     bass.getTarget = [this] { return coachPanel.currentTarget(); };
@@ -637,6 +643,7 @@ void AudioColorView::resized()
 
     referenceDialog.setBounds (getLocalBounds());
     systemPanel.setBounds (getLocalBounds());
+    confirmBox.setBounds (getLocalBounds());
     if (genreBrowser.isOpen())
         genreBrowser.setBounds (getLocalBounds());
 
@@ -764,6 +771,7 @@ AudioColorEditor::AudioColorEditor (AudioColorProcessor& p) : AudioProcessorEdit
 
 AudioColorEditor::~AudioColorEditor()
 {
+    juce::PopupMenu::dismissAllActiveMenus(); // (as JUCE's plug-in wrappers do; the standalone app doesn't)
     setLookAndFeel (nullptr);
 }
 

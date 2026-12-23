@@ -1293,6 +1293,11 @@ int main (int argc, char** argv)
             { "https://soundcloud.com/some-artist/a-track?utm_source=clipboard", Service::soundcloud, "track", "some-artist/a-track",
               "soundcloud.com/oembed?format=json&url=https%3A%2F%2Fsoundcloud.com%2Fsome-artist%2Fa-track" },
             { "https://soundcloud.com/some-artist/sets/a-set", Service::soundcloud, "playlist", "some-artist/sets/a-set", "oembed" },
+            // share texts: the link on a line of its own, with every kind of line break after it
+            { "A Song by Some Artist\r\nhttps://youtu.be/dQw4w9WgXcQ\r\nsent from my phone", Service::youtube, "video", "dQw4w9WgXcQ", "oembed" },
+            { "https://open.spotify.com/track/6rqhFgbbKwnb9MLmUQDhG6\r\n", Service::spotify, "track", "6rqhFgbbKwnb9MLmUQDhG6", "oembed" },
+            { "https://open.spotify.com/track/6rqhFgbbKwnb9MLmUQDhG6\tA Song", Service::spotify, "track", "6rqhFgbbKwnb9MLmUQDhG6", "oembed" },
+            { "spotify:track:6rqhFgbbKwnb9MLmUQDhG6\r\nspotify:track:1111111111111111111111", Service::spotify, "track", "6rqhFgbbKwnb9MLmUQDhG6", "oembed" },
             { "hello world", Service::none, "", "", "" },
             { "https://example.com/track/123", Service::none, "", "", "" },
         };
@@ -1311,6 +1316,17 @@ int main (int argc, char** argv)
         check (linkOk == linkTotal, "Links: Spotify/Apple/TIDAL/YT Music/YouTube/SoundCloud parsed", linkOk, linkTotal, 0);
         check (parseLink ("https://open.spotify.com/track/6rqhFgbbKwnb9MLmUQDhG6?si=x").url == "https://open.spotify.com/track/6rqhFgbbKwnb9MLmUQDhG6",
                "Links: tracking parameters removed from the link to open", 1, 1, 0);
+
+        {
+            const auto a = oneLine ("  A Song\r\n\tby  Some\x01\x02 Artist \n");
+            const auto b = oneLine (juce::String::repeatedString ("x ", 5000));
+            const auto c = oneLine (juce::String (juce::CharPointer_UTF8 ("\xd7\xa9\xd7\x99\xd7\xa8\n\xe6\xad\x8c \xc3\xa9")));
+            const auto d = firstLink ("http is a protocol; http://youtu.be/dQw4w9WgXcQ, and https://tidal.com/track/1");
+            check (a == "A Song by Some Artist" && b.length() <= 300 && oneLine (" \r\n").isEmpty()
+                       && c == juce::String (juce::CharPointer_UTF8 ("\xd7\xa9\xd7\x99\xd7\xa8 \xe6\xad\x8c \xc3\xa9"))
+                       && d == "http://youtu.be/dQw4w9WgXcQ",
+                   "Names and pasted text: line breaks and control characters become one space, letters of every alphabet stay", 1, 1, 0);
+        }
 
         // metadata replies
         int metaOk = 0;

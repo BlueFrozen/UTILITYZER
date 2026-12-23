@@ -1,6 +1,7 @@
 #pragma once
 
 #include "AnalysisHub.h"
+#include "ConfirmBox.h"
 #include "GenreBrowser.h"
 #include "Theme.h"
 #include "UIState.h"
@@ -27,10 +28,15 @@ public:
     /** The target selector was clicked: show the genre browser with this. */
     std::function<void (GenreBrowser::Request)> onBrowse;
 
+    /** Something can't be undone: ask first. */
+    std::function<void (ConfirmBox::Request)> onConfirm;
+
     /** A reference was saved elsewhere (the Add Reference dialog): reload and select it. */
     void referenceSaved (const juce::String& key, const juce::String& message);
     /** Deletes one song ("ref:<id>") or all of a genre tag ("avg:<tag>") and selects what is nearest. */
     void deleteReferences (const juce::String& key);
+    /** The same, after asking. */
+    void askToDelete (const juce::String& key);
     void resized() override;
 
     /** The target everything is judged against (genre preset, tag average or one song). */

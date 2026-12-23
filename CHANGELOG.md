@@ -48,6 +48,17 @@ to 1.5.2 below), now under its final name, for Windows, macOS and Linux.
     with ThreadSanitizer and a new test that clicks, drags and types at random while audio plays).
   - The analyzers kept running behind the HOW IT WORKS window, and each of their pictures - up to
     240 a second - drew that window again. They rest while a page covers them now.
+  - The question before reference songs are deleted was a window of its own: behind the DAW's window,
+    or once the plug-in was closed, it left the plug-in waiting for an answer, as if frozen. It's
+    asked inside the plug-in now, by name.
+  - Esc didn't close + REFERENCE while the cursor was in a text field - where it is when the dialog
+    opens. When a dialog closed, the keyboard went to a control behind it, so that the arrow keys or
+    Enter changed the plug-in instead of reaching the DAW.
+  - PASTE put a share text of several lines ("A Song by Some Artist", the link, ...) into the
+    one-line field as it was, and a link followed by a Windows line break wasn't recognised. The
+    link is taken out of the text now. Line breaks in a song file's title become spaces.
+  - The "..." menu, the A/B song menu and the lists of standard rates and word lengths looked like
+    another program's.
   - On Macs with Apple Silicon a gain knob at 0 dB came back from a session as 0.0000004 dB
     (inaudible). It's exactly 0 now, and every 0.1 dB step exactly what it says, on every system.
   - Panels were drawn with a leaning left edge (a corner point was missing).

@@ -51,6 +51,7 @@ void SystemPanel::openWith (const sys::BuildInfo& b)
 
 void SystemPanel::close()
 {
+    theme::releaseKeyboard (*this);
     setVisible (false);
 }
 
