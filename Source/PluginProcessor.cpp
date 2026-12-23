@@ -14,6 +14,24 @@ juce::NormalisableRange<float> logRange (float lo, float hi)
     return r;
 }
 
+/** The gain knobs: -24 to +24 dB in steps of 0.1 dB, each step exactly the number it says. JUCE counts the
+    steps from the start of the range, and where a multiply-add is one operation (Apple Silicon) 0 dB came
+    out as 0.0000004 dB. */
+juce::NormalisableRange<float> gainRange()
+{
+    juce::NormalisableRange<float> r (
+        -24.0f, 24.0f,
+        [] (float start, float end, float t) { return start + (end - start) * t; },
+        [] (float start, float end, float v) { return (v - start) / (end - start); },
+        [] (float start, float end, float v)
+        {
+            const float tenths = std::round (juce::jlimit (start, end, v) * 10.0f);
+            return tenths == 0.0f ? 0.0f : tenths / 10.0f; // (never -0)
+        });
+    r.interval = 0.1f; // the step of the mouse wheel and the arrow keys
+    return r;
+}
+
 juce::String hzToText (float v, int)
 {
     return v >= 1000.0f ? juce::String (v / 1000.0f, 2) + " kHz" : juce::String (juce::roundToInt (v)) + " Hz";
@@ -289,11 +307,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout AudioColorProcessor::createL
 
     // ---- Utility ----
     layout.add (std::make_unique<AudioParameterBool> (ParameterID { ParamIDs::utilBypass, 1 }, "Utility Bypass", false));
-    layout.add (std::make_unique<AudioParameterFloat> (ParameterID { ParamIDs::gain, 1 }, "Gain",
-                                                       NormalisableRange<float> (-24.0f, 24.0f, 0.1f), 0.0f,
+    layout.add (std::make_unique<AudioParameterFloat> (ParameterID { ParamIDs::gain, 1 }, "Gain", gainRange(), 0.0f,
                                                        AudioParameterFloatAttributes().withLabel ("dB").withValueFromStringFunction (textToNumber (0.0f))));
-    layout.add (std::make_unique<AudioParameterFloat> (ParameterID { ParamIDs::inputGain, 2 }, "Input Gain",
-                                                       NormalisableRange<float> (-24.0f, 24.0f, 0.1f), 0.0f,
+    layout.add (std::make_unique<AudioParameterFloat> (ParameterID { ParamIDs::inputGain, 2 }, "Input Gain", gainRange(), 0.0f,
                                                        AudioParameterFloatAttributes().withLabel ("dB").withValueFromStringFunction (textToNumber (0.0f))));
     layout.add (std::make_unique<AudioParameterBool> (ParameterID { ParamIDs::invertL, 1 }, "Invert Left", false));
     layout.add (std::make_unique<AudioParameterBool> (ParameterID { ParamIDs::invertR, 1 }, "Invert Right", false));

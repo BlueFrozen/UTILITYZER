@@ -353,6 +353,32 @@ void messageLoopWorks()
                                         + ", delivered " + juce::String (probe.count.load()) + ")");
 }
 
+/** 0 dB is exactly 0, and every 0.1 dB step the number it says, whatever way the processor rounds (on
+    Apple Silicon a multiply-add is one operation: 0 dB came back from a session as 0.0000004 dB). */
+void gainSteps()
+{
+    AudioColorProcessor p;
+    for (const juce::String& id : { juce::String (ParamIDs::gain), juce::String (ParamIDs::inputGain) })
+    {
+        auto* param = p.apvts.getParameter (id);
+        const auto* raw = p.apvts.getRawParameterValue (id);
+        int wrong = 0;
+        juce::String first;
+        for (int i = -240; i <= 240; ++i)
+        {
+            const float want = (float) (i / 10.0);
+            param->setValueNotifyingHost (0.25f); // (from somewhere else, so that the value is set anew)
+            param->setValueNotifyingHost (param->convertTo0to1 (want));
+            const float got = raw->load();
+            const auto text = param->getText (param->getValue(), 32);
+            if (got != want || std::signbit (got) != (i < 0) || text != juce::String (want, 1))
+                if (wrong++ == 0)
+                    first = juce::String::formatted (" - %.1f dB is %.9g dB, shown as ", (double) want, (double) got) + text;
+        }
+        check (wrong == 0, id + ": 0 dB is exactly 0, and all 481 steps are exact" + first);
+    }
+}
+
 void gainLink()
 {
     constexpr double fs = 48000.0;
@@ -1202,6 +1228,7 @@ int run()
     robustness();
     srcSwitching();
     messageLoopWorks();
+    gainSteps();
     gainLink();
     gainLinkThreads();
     stateOffMessageThread();
