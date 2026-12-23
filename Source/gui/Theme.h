@@ -219,6 +219,13 @@ inline juce::Image frostedCopy (juce::Component& c)
     return img;
 }
 
+/** A click on a component, in its mouseUp(): pressed on it and let go over it, however slowly, like a
+    button. (To JUCE's mouseWasClicked() a press longer than 0.3 s isn't a click.) */
+inline bool wasClicked (juce::Component& c, const juce::MouseEvent& e)
+{
+    return c.getLocalBounds().contains (e.getEventRelativeTo (&c).getPosition());
+}
+
 /** To call when a dialog or page over the window closes, before it hides: the keyboard goes to the one
     still open under it, else back to the DAW. (Left to JUCE it goes to the first button behind the
     dialog, and the arrow keys or Enter then work the plug-in instead of the DAW.) */

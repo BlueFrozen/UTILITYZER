@@ -23,12 +23,13 @@ jobs:
           sw_vers
       - name: Run it
         run: |
-          app=$PWD/build/AudioColorSnapshot_artefacts/RelWithDebInfo/AudioColorSnapshot.app/Contents/MacOS/AudioColorSnapshot
+          bundle=$PWD/build/AudioColorSnapshot_artefacts/RelWithDebInfo/AudioColorSnapshot.app
+          app=$bundle/Contents/MacOS/AudioColorSnapshot
           system_profiler SPDisplaysDataType | grep -i "resolution\|looks like" || true
-          for i in 1 2; do
-            code=0; "$app" --genre-browser "$PWD/shots" > out$i.txt 2>&1 || code=$?
-            echo "=== genre browser, run $i: exit $code"; cat out$i.txt
-          done
+          code=0; "$app" --genre-browser "$PWD/shots" > out1.txt 2>&1 || code=$?
+          echo "=== genre browser from the shell: exit $code"; cat out1.txt
+          touch open.txt; code=0; open -W -n --stdout "$PWD/open.txt" --stderr "$PWD/open.err" "$bundle" --args --genre-browser "$PWD/shots" || code=$?
+          echo "=== genre browser like Finder: exit $code"; cat open.txt; tail -5 open.err || true
           code=0; "$app" "$PWD/shots-all" > full.txt 2>&1 || code=$?
           echo "=== everything: exit $code"; cat full.txt
       - name: The crash reports

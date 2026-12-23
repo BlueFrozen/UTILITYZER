@@ -62,7 +62,8 @@ int run (const juce::File& outDir)
     const auto screenArea = display != nullptr ? display->userArea : juce::Rectangle<int> (1360, 840);
     const double fit = juce::jlimit (0.6, 1.0, juce::jmin (screenArea.getWidth() / 1360.0, screenArea.getHeight() / 840.0));
     const juce::Point<int> fullSize (juce::roundToInt (1360 * fit), juce::roundToInt (840 * fit));
-    std::printf ("      screen %s, window %s\n", screenArea.toString().toRawUTF8(), fullSize.toString().toRawUTF8());
+    std::printf ("      screen %s, window %s, %s\n", screenArea.toString().toRawUTF8(), fullSize.toString().toRawUTF8(),
+                 juce::Process::isForegroundProcess() ? "the active app" : "not the active app");
     editor->setSize (fullSize.x, fullSize.y);
     editor->addToDesktop (juce::ComponentPeer::windowAppearsOnTaskbar);
     editor->setTopLeftPosition (screenArea.getTopLeft());
@@ -743,7 +744,7 @@ int run (const juce::File& outDir)
             send (p, none);
             send (p, left);
             send (p.translated (0.0f, -40.0f), left);
-            pump (60);
+            proc.finishGainMove(); // the link's part, now: the OS's own mouse events (no button held) would end this drag
         }
         const auto during = inOrder.log + "/" + outOrder.log;
         base->removeFromDesktop();

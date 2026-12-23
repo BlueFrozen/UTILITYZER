@@ -107,6 +107,7 @@ public:
     void initialise (const juce::String& commandLine) override
     {
         std::setvbuf (stdout, nullptr, _IONBF, 0); // everything up to a crash gets into the log
+        juce::Process::makeForegroundProcess(); // (macOS: only the active app gets the keyboard and keeps its menus open)
         if (commandLine.contains ("--processor-tests"))
         {
             setApplicationReturnValue (ptests::run() == 0 ? 0 : 1);
@@ -908,10 +909,10 @@ public:
                                             juce::Time::currentTimeMillis());
             };
             auto moveTo = [&] (juce::Point<int> screen) { mouseEvent (screen, juce::ModifierKeys()); };
-            auto clickAt = [&] (juce::Point<int> screen)
+            auto clickAt = [&] (juce::Point<int> screen, int heldMs = 40)
             {
                 mouseEvent (screen, juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier));
-                pump (40);
+                pump (heldMs);
                 mouseEvent (screen, juce::ModifierKeys());
             };
             auto screenCentre = [] (juce::Component& c) { return c.localPointToGlobal (c.getLocalBounds().getCentre()); };
@@ -965,6 +966,31 @@ public:
                 moveTo (screenCentre (*trig));
                 pump (900);
                 expect (bubble.isVisible(), "bubble back on TRIGGER");
+
+                // a slow click counts, too (JUCE calls everything over 0.3 s a long press, not a click)
+                const auto onBubbleAgain = bubble.localPointToGlobal (bubble.getLocalBounds().getCentre());
+                moveTo ((screenCentre (*trig) + onBubbleAgain) / 2);
+                pump (120);
+                moveTo (onBubbleAgain);
+                pump (300);
+                clickAt (onBubbleAgain, 500);
+                pump (100);
+                expect (window.isOpen(), "a slow click on the bubble opens HOW IT WORKS as well");
+                window.close();
+                if (auto* chain = findTagged ("chain"))
+                {
+                    moveTo (screenCentre (*chain));
+                    pump (50);
+                    clickAt (screenCentre (*chain), 500);
+                    pump (200);
+                    expect ((int) proc.uiState.getProperty (ui::page, 0) == 1, "a slow click on SIGNAL CHAIN opens the Utility page");
+                    proc.uiState.setProperty (ui::page, 0, nullptr);
+                    pump (300);
+                }
+                moveTo (view.localPointToGlobal (juce::Point<int> (80, 22)));
+                pump (900);
+                moveTo (screenCentre (*trig));
+                pump (900);
 
                 // clicking a control hides it until the mouse moves on
                 auto* trigButton = dynamic_cast<juce::Button*> (trig);

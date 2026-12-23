@@ -18,7 +18,7 @@ public:
     void mouseExit (const juce::MouseEvent&) override  { hover = false; repaint(); }
     void mouseUp (const juce::MouseEvent& e) override
     {
-        if (e.mouseWasClicked() && onOpen)
+        if (onOpen && theme::wasClicked (*this, e))
             onOpen();
     }
 
