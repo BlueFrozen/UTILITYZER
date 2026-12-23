@@ -57,6 +57,9 @@ to 1.5.2 below), now under its final name, for Windows, macOS and Linux.
   - PASTE put a share text of several lines ("A Song by Some Artist", the link, ...) into the
     one-line field as it was, and a link followed by a Windows line break wasn't recognised. The
     link is taken out of the text now. Line breaks in a song file's title become spaces.
+  - With UNITY GAIN on, going straight from one gain knob to the other told the DAW that the second
+    knob was let go while it was still being turned, so recording its automation could stop halfway.
+    And if the window closed in the middle of a drag, the DAW never heard that the control was let go.
   - The "..." menu, the A/B song menu and the lists of standard rates and word lengths looked like
     another program's.
   - On Macs with Apple Silicon a gain knob at 0 dB came back from a session as 0.0000004 dB

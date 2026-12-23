@@ -46,10 +46,26 @@ juce::File writeSong (const juce::String& name, double fs, double seconds, int c
         w->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
     return f;
 }
+
+/** Prints what JUCE logs, with the way there when one of its assertions fails (JUCE_LOG_ASSERTIONS=1). */
+struct TracingLogger : juce::Logger
+{
+    TracingLogger()           { juce::Logger::setCurrentLogger (this); }
+    ~TracingLogger() override { juce::Logger::setCurrentLogger (nullptr); }
+
+    void logMessage (const juce::String& m) override
+    {
+        std::printf ("%s\n", m.toRawUTF8());
+        if (m.contains ("Assertion"))
+            std::printf ("%s\n", juce::SystemStats::getStackBacktrace().toRawUTF8());
+        std::fflush (stdout);
+    }
+};
 } // namespace
 
 int run (int events, juce::int64 seed, int blocksPerRate)
 {
+    const TracingLogger logger;
     std::printf ("monkey: %d events, seed %lld\n", events, (long long) seed);
     std::fflush (stdout);
     juce::Random rng (seed);
@@ -198,6 +214,11 @@ int run (int events, juce::int64 seed, int blocksPerRate)
                 sendIfAlive (p, left);
                 if (rng.nextInt (3) == 0)
                     pump (1);
+                if (rng.nextInt (80) == 0) // the DAW closes the window in the middle of the drag
+                {
+                    openWindow();
+                    ++windows;
+                }
             }
             sendIfAlive (p, none);
         }

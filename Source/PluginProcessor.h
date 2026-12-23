@@ -158,6 +158,10 @@ public:
 
     /** Resets integrated loudness, LRA, maxima and the coach statistics (applied on the audio thread). */
     void requestReset() noexcept                            { resetRequested.store (true); }
+    /** A gain knob was let go (message thread): with UNITY GAIN on, the linked one is let go now, too. */
+    void finishGainMove()                                   { gainLink.flush(); }
+    /** The window closes: controls still held with the mouse are let go, for the host (message thread). */
+    void endOpenGestures();
     juce::uint32 getResetGeneration() const noexcept        { return resetGeneration.load(); }
 
 private:
@@ -241,6 +245,8 @@ private:
         void counterMove (juce::RangedAudioParameter& from, juce::RangedAudioParameter& to);
         /** Moves the other knob and mirrors the gestures, as recorded by the callbacks (message thread). */
         void applyPending();
+        /** The same, at once, if there is anything to do. */
+        void flush() { handleUpdateNowIfNeeded(); }
         /** Forgets what the callbacks recorded (after a state was restored). */
         void clearPending() noexcept { switchedOn.store (false); movedLast.store (-1); }
 
@@ -257,6 +263,17 @@ private:
         void handleAsyncUpdate() override { applyPending(); }
     };
     GainLink gainLink;
+
+    /** The controls somebody holds right now. When the window closes in the middle of a drag (a DAW
+        shortcut, another project), JUCE's sliders say nothing, and the host would treat the control as
+        touched from then on. */
+    struct OpenGestures : juce::AudioProcessorParameter::Listener
+    {
+        void parameterValueChanged (int, float) override {}
+        void parameterGestureChanged (int index, bool starting) override;
+        juce::Array<int, juce::CriticalSection> held; // parameter indices, without those the gain link holds
+    };
+    OpenGestures openGestures;
 
     ml::SampleRing ring;
     ml::LoudnessMeter loudness;

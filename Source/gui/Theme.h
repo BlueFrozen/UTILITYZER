@@ -733,9 +733,6 @@ public:
         setColour (juce::TooltipWindow::backgroundColourId, juce::Colour (0xff080a11));
         setColour (juce::TooltipWindow::textColourId, text);
         setColour (juce::TooltipWindow::outlineColourId, cyan.withAlpha (0.6f));
-        setColour (juce::AlertWindow::backgroundColourId, panel);
-        setColour (juce::AlertWindow::textColourId, text);
-        setColour (juce::AlertWindow::outlineColourId, cyan.withAlpha (0.6f));
     }
 
     //---------------------------------------------------------------- fonts
@@ -751,9 +748,6 @@ public:
             return mono (juce::jmin (14.0f, (float) l.getHeight() * 0.72f));
         return font (juce::jmin (13.0f, (float) l.getHeight() * 0.7f));
     }
-    juce::Font getAlertWindowTitleFont() override                { return label (15.0f); }
-    juce::Font getAlertWindowMessageFont() override              { return font (14.0f); }
-    juce::Font getAlertWindowFont() override                     { return font (13.0f); }
 
     //---------------------------------------------------------------- buttons
     /** Optional per-button accent (outline + text) for non-toggle buttons: set the property "accent". */

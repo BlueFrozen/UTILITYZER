@@ -772,6 +772,7 @@ AudioColorEditor::AudioColorEditor (AudioColorProcessor& p) : AudioProcessorEdit
 AudioColorEditor::~AudioColorEditor()
 {
     juce::PopupMenu::dismissAllActiveMenus(); // (as JUCE's plug-in wrappers do; the standalone app doesn't)
+    proc.endOpenGestures();
     setLookAndFeel (nullptr);
 }
 

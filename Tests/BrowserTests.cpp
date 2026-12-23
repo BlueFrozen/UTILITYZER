@@ -636,6 +636,62 @@ int run (const juce::File& outDir)
         area = "genre browser";
     }
 
+    // ---- UNITY GAIN: from one gain knob straight to the other. The host records automation between the
+    //      begin and the end of a gesture: they must come in turns, also on the knob that counter-moves ----
+    {
+        area = "gestures";
+        struct Order : juce::AudioProcessorParameter::Listener
+        {
+            void parameterValueChanged (int, float) override {}
+            void parameterGestureChanged (int, bool starting) override { log << (starting ? "b" : "e"); }
+            juce::String log;
+        } inOrder, outOrder;
+        auto* in = proc.apvts.getParameter (ParamIDs::inputGain);
+        auto* out = proc.apvts.getParameter (ParamIDs::gain);
+        proc.apvts.getParameter (ParamIDs::gainMatch)->setValueNotifyingHost (1.0f);
+        proc.uiState.setProperty (ui::page, 1, nullptr);
+        pump (300);
+        auto knob = [&view] (const char* tip)
+        {
+            return findShowing<juce::Slider> (view, [tip] (juce::Slider& s) { return s.getTooltip().startsWith (tip); });
+        };
+        auto drag = [&] (juce::Slider& s)
+        {
+            const auto p = s.localPointToGlobal (juce::Point<int> (s.getWidth() / 2, s.getHeight() / 3));
+            mouse (p, false);
+            mouse (p, true);
+            for (int k = 1; k <= 5; ++k) // (big steps: the knobs are heavy)
+            {
+                mouse (p.translated (0, -45 * k), true);
+                pump (20);
+            }
+            mouse (p.translated (0, -225), false);
+        };
+        auto *a = knob ("Input gain"), *b = knob ("Output gain");
+        expect (a != nullptr && b != nullptr, "the two gain knobs are there");
+        if (a != nullptr && b != nullptr)
+        {
+            in->addListener (&inOrder);
+            out->addListener (&outOrder);
+            drag (*a);
+            const float afterFirst = in->convertFrom0to1 (in->getValue());
+            drag (*b); // (at once: no message is handled in between)
+            pump (100);
+            in->removeListener (&inOrder);
+            out->removeListener (&outOrder);
+            const float i = in->convertFrom0to1 (in->getValue()), o = out->convertFrom0to1 (out->getValue());
+            expect (inOrder.log == "bebe" && outOrder.log == "bebe" && afterFirst > 0.5f && o > -afterFirst && std::abs (i + o) < 0.01f,
+                    "UNITY GAIN, from the input knob straight to the output knob: input " + inOrder.log + ", output " + outOrder.log
+                        + " (b = begin, e = end); input " + juce::String (i, 1) + " dB, output " + juce::String (o, 1) + " dB");
+        }
+        for (auto* p : { in, out })
+            p->setValueNotifyingHost (p->getDefaultValue());
+        proc.apvts.getParameter (ParamIDs::gainMatch)->setValueNotifyingHost (0.0f);
+        proc.uiState.setProperty (ui::page, 0, nullptr);
+        pump (300);
+        area = "genre browser";
+    }
+
     // ---- closing the plug-in window while it is open ----
     editor->setSize (1360, 840);
     pump (50);
@@ -645,6 +701,54 @@ int run (const juce::File& outDir)
     base.reset();
     pump (50);
     expect (true, "the plug-in window can close while it is open");
+
+    // ---- and in the middle of a drag (a DAW shortcut, another project): the host hears that the control was let go ----
+    {
+        area = "gestures";
+        proc.uiState.setProperty (ui::page, 1, nullptr);
+        proc.apvts.getParameter (ParamIDs::gainMatch)->setValueNotifyingHost (1.0f);
+        base.reset (proc.createEditor());
+        base->setSize (1360, 840);
+        base->addToDesktop (juce::ComponentPeer::windowAppearsOnTaskbar);
+        base->setTopLeftPosition (0, 0);
+        base->setVisible (true);
+        pump (300);
+        struct Order : juce::AudioProcessorParameter::Listener
+        {
+            void parameterValueChanged (int, float) override {}
+            void parameterGestureChanged (int, bool starting) override { log << (starting ? "b" : "e"); }
+            juce::String log;
+        } inOrder, outOrder;
+        auto* in = proc.apvts.getParameter (ParamIDs::inputGain);
+        auto* out = proc.apvts.getParameter (ParamIDs::gain);
+        in->addListener (&inOrder);
+        out->addListener (&outOrder);
+        auto* knob = findShowing<juce::Slider> (*base, [] (juce::Slider& s) { return s.getTooltip().startsWith ("Input gain"); });
+        if (auto* peer = base->getPeer(); knob != nullptr && peer != nullptr)
+        {
+            const auto p = base->getLocalPoint (knob, juce::Point<int> (knob->getWidth() / 2, knob->getHeight() / 3)).toFloat();
+            const juce::ModifierKeys none, left (juce::ModifierKeys::leftButtonModifier);
+            auto send = [peer] (juce::Point<float> pos, juce::ModifierKeys mods)
+            {
+                peer->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, pos, mods, juce::MouseInputSource::defaultPressure,
+                                        juce::MouseInputSource::defaultOrientation, juce::Time::currentTimeMillis());
+            };
+            send (p, none);
+            send (p, left);
+            send (p.translated (0.0f, -40.0f), left);
+            pump (60);
+        }
+        const auto during = inOrder.log + "/" + outOrder.log;
+        base->removeFromDesktop();
+        base.reset();
+        pump (100);
+        in->removeListener (&inOrder);
+        out->removeListener (&outOrder);
+        expect (during == "b/b" && inOrder.log == "be" && outOrder.log == "be",
+                "the window closes in the middle of a drag: both linked knobs are let go (while dragging " + during + ", then input "
+                    + inOrder.log + ", output " + outOrder.log + ")");
+        area = "genre browser";
+    }
 
     libFile.deleteFile();
     coach::ReferenceLibrary::fileOverride() = libraryFileBefore;

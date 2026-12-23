@@ -112,6 +112,8 @@ AudioColorProcessor::AudioColorProcessor()
     gainLink.unity = apvts.getParameter (ParamIDs::gainMatch);
     for (auto* prm : { gainLink.input, gainLink.output, gainLink.unity })
         prm->addListener (&gainLink);
+    for (auto* prm : getParameters())
+        prm->addListener (&openGestures);
 
     ui::ensureDefaults (uiState);
 }
@@ -120,6 +122,8 @@ AudioColorProcessor::~AudioColorProcessor()
 {
     for (auto* prm : { gainLink.input, gainLink.output, gainLink.unity })
         prm->removeListener (&gainLink);
+    for (auto* prm : getParameters())
+        prm->removeListener (&openGestures);
 }
 
 namespace
@@ -180,6 +184,25 @@ void AudioColorProcessor::GainLink::parameterGestureChanged (int index, bool sta
     triggerAsyncUpdate();
 }
 
+void AudioColorProcessor::OpenGestures::parameterGestureChanged (int index, bool starting)
+{
+    if (gainLinkDepth > 0) // the link's own: it lets go of them itself
+        return;
+    if (starting)
+        held.add (index);
+    else
+        held.removeFirstMatchingValue (index);
+}
+
+void AudioColorProcessor::endOpenGestures()
+{
+    const auto held = openGestures.held; // (ending them takes them out)
+    for (int index : held)
+        if (auto* prm = getParameters()[index])
+            prm->endChangeGesture();
+    gainLink.flush();
+}
+
 void AudioColorProcessor::GainLink::applyPending()
 {
     const bool on = unity->getValue() > 0.5f;
@@ -187,7 +210,7 @@ void AudioColorProcessor::GainLink::applyPending()
 
     // a knob is being turned: the host records the other one too, as a gesture of its own
     for (size_t side : { (size_t) 0, (size_t) 1 })
-        if (on && touching[side].load() && ! mirrored[side])
+        if (on && touching[side].load() && ! mirrored[side] && ! touching[1 - side].load())
         {
             mirrored[side] = true;
             (side == 0 ? output : input)->beginChangeGesture();
