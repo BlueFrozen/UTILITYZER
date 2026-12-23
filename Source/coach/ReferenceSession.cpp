@@ -18,6 +18,15 @@
 
 namespace coach
 {
+namespace
+{
+/** Every request says plainly who is asking. */
+juce::String requestHeaders (const juce::String& accept)
+{
+    return "Accept: " + accept + "\r\nUser-Agent: UTILITYZER/" AUDIOCOLOR_VERSION " (+https://github.com/BlueFrozen/UTILITYZER)";
+}
+} // namespace
+
 //==============================================================================
 /** One HTTP(S) request that another thread can abort at once. Cancelling a measurement or closing
     the plug-in must never wait for a server that has stopped answering: the request used to block
@@ -185,7 +194,7 @@ public:
         {
             juce::MemoryBlock body;
             juce::String error;
-            if (net.get (address, "Accept: application/json\r\nUser-Agent: UTILITYZER/" AUDIOCOLOR_VERSION " (AudioColor; reference lookup)", 7000, 2u << 20, body, error)
+            if (net.get (address, requestHeaders ("application/json"), 7000, 2u << 20, body, error)
                 && ! threadShouldExit())
                 md = links::parseMetadata (info, juce::String::fromUTF8 ((const char*) body.getData(), (int) body.getSize()));
         }
@@ -710,7 +719,7 @@ void ReferenceSession::fileLoop (Worker& w, const juce::File& file)
         {
             for (auto* k : keys)
             {
-                const auto v = reader->metadataValues.getValue (k, {}).trim();
+                const auto v = links::oneLine (reader->metadataValues.getValue (k, {}));
                 if (v.isNotEmpty())
                     return v;
             }
@@ -792,8 +801,7 @@ bool ReferenceSession::fetch (Worker& w, const juce::String& url, const juce::St
             error = "no answer - is the computer online?";
         return ok;
     }
-    return w.net.get (url, "Accept: " + accept + "\r\nUser-Agent: Mozilla/5.0 (compatible; UTILITYZER/" AUDIOCOLOR_VERSION "; reference preview)",
-                      9000, maxBytes, out, error);
+    return w.net.get (url, requestHeaders (accept), 9000, maxBytes, out, error);
 }
 
 juce::String ReferenceSession::fetchText (Worker& w, const juce::String& url, const juce::String& accept)
@@ -911,8 +919,8 @@ void ReferenceSession::previewLoop (Worker& w, const links::LinkInfo& link, juce
         const juce::ScopedLock sl (lock);
         fileInfo = {};
         fileInfo.fileName = "30-second preview (" + p.service + ")";
-        fileInfo.title = p.title;
-        fileInfo.artist = p.artist;
+        fileInfo.title = links::oneLine (p.title);
+        fileInfo.artist = links::oneLine (p.artist);
         fileInfo.previewService = p.service;
         fileInfo.songSeconds = p.seconds;
         fileInfo.sampleRate = reader->sampleRate;

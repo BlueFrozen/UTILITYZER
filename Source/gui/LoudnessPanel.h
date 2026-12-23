@@ -13,7 +13,8 @@ class LoudnessPanel : public juce::Component,
 public:
     explicit LoudnessPanel (AudioColorProcessor& p);
 
-    void refresh (double dtSeconds);
+    /** covered: another page hides the panel - keep the history going, draw nothing. */
+    void refresh (double dtSeconds, bool covered = false);
     /** Every frame: moves the correlation meter (spring motion, colour, alarm). */
     void animate (double dtSeconds);
     void paint (juce::Graphics&) override;

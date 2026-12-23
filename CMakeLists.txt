@@ -117,6 +117,8 @@ set(AUDIOCOLOR_SOURCES
     Source/gui/ChainPanel.cpp
     Source/gui/DeltaPanel.cpp
     Source/gui/ReferenceDialog.cpp
+    Source/gui/GenreBrowser.cpp
+    Source/gui/ConfirmBox.cpp
     Source/gui/ABPanel.cpp
     Source/gui/SystemPanel.cpp
     Source/gui/HelpTexts.cpp
@@ -204,7 +206,7 @@ if(AUDIOCOLOR_BUILD_TESTS AND (NOT CMAKE_CROSSCOMPILING OR MINGW))
                           PUBLIC juce::juce_recommended_config_flags)
 
     juce_add_gui_app(AudioColorSnapshot PRODUCT_NAME "AudioColorSnapshot")
-    target_sources(AudioColorSnapshot PRIVATE Tests/RenderSnapshot.cpp Tests/ProcessorTests.cpp ${AUDIOCOLOR_SOURCES})
+    target_sources(AudioColorSnapshot PRIVATE Tests/RenderSnapshot.cpp Tests/ProcessorTests.cpp Tests/BrowserTests.cpp Tests/MonkeyTest.cpp ${AUDIOCOLOR_SOURCES})
     target_include_directories(AudioColorSnapshot PRIVATE Source)
     target_compile_definitions(AudioColorSnapshot PRIVATE ${AUDIOCOLOR_DEFINITIONS}
         JucePlugin_Name="UTILITYZER" AUDIOCOLOR_SNAPSHOT_TOOL=1 JUCE_MODAL_LOOPS_PERMITTED=1)

@@ -1,32 +1,55 @@
-name: defender-check
-# Temporary: do the services the reference lookup uses answer a plain "UTILITYZER/1.0.0" user agent?
+name: mac-debug
+# Temporary: where does the interface test crash on macOS?
 on:
   push:
     branches: [defender-check]
 permissions:
   contents: read
 jobs:
-  useragent:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
+  crash:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-latest, macos-15, macos-26-intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
     steps:
-      - name: Ask each service with the old and the new user agent
+      - uses: actions/checkout@v4
+      - name: Build the interface test
         run: |
-          new="UTILITYZER/1.0.0 (+https://github.com/BlueFrozen/UTILITYZER)"
-          old="Mozilla/5.0 (compatible; UTILITYZER/1.0.0; reference preview)"
-          ask () { # label, accept, url, pattern
-            for which in old new; do
-              ua="$old"; [ $which = new ] && ua="$new"
-              code=$(curl -sL --max-time 25 -A "$ua" -H "Accept: $2" -o body -w "%{http_code} %{content_type} %{size_download}" "$3" || true)
-              echo "$1 | $which | $code | $(grep -o "$4" body | sort | uniq -c | tr '\n' ' ')"
-            done
-          }
-          for id in 4cOdK2wGLETKBW3PvgPWqT 0VjIjW4GlUZAMYd2vXMi3b; do
-            ask "spotify page $id"  "text/html" "https://open.spotify.com/track/$id" 'og:audio\|og:title\|https://p.scdn.co/mp3-preview'
-            ask "spotify embed $id" "text/html" "https://open.spotify.com/embed/track/$id" 'audioPreview\|https://p.scdn.co/mp3-preview'
-            ask "spotify oembed $id" "application/json" "https://open.spotify.com/oembed?url=https%3A%2F%2Fopen.spotify.com%2Ftrack%2F$id" '"title"'
+          brew install ninja > /dev/null 2>&1 || true
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo > configure.log 2>&1 || { tail -30 configure.log; exit 1; }
+          cmake --build build --parallel --target AudioColorSnapshot > build.log 2>&1 || { grep -n "error" build.log | head -30; exit 1; }
+          sw_vers
+      - name: Run it
+        run: |
+          app=$PWD/build/AudioColorSnapshot_artefacts/RelWithDebInfo/AudioColorSnapshot.app/Contents/MacOS/AudioColorSnapshot
+          for i in 1 2 3; do
+            code=0; "$app" --genre-browser "$PWD/shots" > out$i.txt 2>&1 || code=$?
+            echo "=== run $i: exit $code"; tail -6 out$i.txt; grep "FAIL" out$i.txt || true
           done
-          ask "deezer search" "application/json" "https://api.deezer.com/search?limit=15&q=artist%3A%22rick%20astley%22%20track%3A%22never%20gonna%20give%20you%20up%22" '"preview":"https'
-          ask "itunes" "application/json" "https://itunes.apple.com/lookup?id=1559523359&country=us" '"trackName"\|"collectionName"'
-          ask "youtube oembed" "application/json" "https://www.youtube.com/oembed?format=json&url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DdQw4w9WgXcQ" '"title"'
-          ask "soundcloud oembed" "application/json" "https://soundcloud.com/oembed?format=json&url=https%3A%2F%2Fsoundcloud.com%2Fforss%2Fflickermood" '"title"'
+      - name: The crash reports
+        if: always()
+        run: |
+          sleep 20
+          cat > report.py <<'PY'
+          import glob, json, os
+          files = sorted(glob.glob(os.path.expanduser("~/Library/Logs/DiagnosticReports/AudioColorSnapshot*.ips")), key=os.path.getmtime)
+          print(len(files), "reports")
+          for f in files[-2:]:
+              head, body = open(f).read().split("\n", 1)
+              r = json.loads(body)
+              print("=====", os.path.basename(f)); print(r.get("exception")); print(r.get("termination")); print(r.get("asi"))
+              images = r.get("usedImages", [])
+              t = r["threads"][r.get("faultingThread", 0)]
+              for k, fr in enumerate(t["frames"][:45]):
+                  im = images[fr["imageIndex"]].get("name", "?") if fr.get("imageIndex", -1) < len(images) else "?"
+                  print(k, im, fr.get("symbol", hex(fr.get("imageOffset", 0))), "+", fr.get("symbolLocation", ""), fr.get("sourceFile", ""), fr.get("sourceLine", ""))
+          PY
+          python3 report.py
+      - name: Under the debugger
+        if: always()
+        run: |
+          app=$PWD/build/AudioColorSnapshot_artefacts/RelWithDebInfo/AudioColorSnapshot.app/Contents/MacOS/AudioColorSnapshot
+          sudo DevToolsSecurity -enable || true
+          sudo lldb -b -o run -k "bt 45" -k "frame variable" -k "register read" -k quit -- "$app" --genre-browser "$PWD/shots" 2>&1 | tail -140

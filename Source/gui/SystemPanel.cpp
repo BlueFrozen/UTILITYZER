@@ -16,15 +16,13 @@ SystemPanel::SystemPanel()
     copyButton.setTooltip ("Copy this report as text (for support or your own notes)");
     copyButton.onClick = [this]
     {
-        juce::SystemClipboard::copyTextToClipboard (sys::reportText (report, productLine()));
+        juce::SystemClipboard::copyTextToClipboard (sys::reportText (build, productLine()));
         flashText = "Copied to the clipboard";
         repaint();
     };
-    coreButton.setTooltip ("Open Windows Security > Device security > Core isolation (memory integrity)");
-    coreButton.onClick = [] { juce::Process::openDocument ("windowsdefender://coreisolation", {}); };
     closeButton.getProperties().set ("accent", (juce::int64) theme::cyan.getARGB());
     closeButton.onClick = [this] { close(); };
-    for (auto* b : { &copyButton, &coreButton, &closeButton })
+    for (auto* b : { &copyButton, &closeButton })
         addAndMakeVisible (b);
 }
 
@@ -36,14 +34,13 @@ juce::String SystemPanel::productLine()
 
 void SystemPanel::open()
 {
-    openWith (sys::querySecurity());
+    openWith (sys::thisBuild());
 }
 
-void SystemPanel::openWith (const sys::SecurityReport& r)
+void SystemPanel::openWith (const sys::BuildInfo& b)
 {
-    report = r;
+    build = b;
     flashText = {};
-    coreButton.setVisible (report.windows);
     if (auto* parent = getParentComponent())
         setBounds (parent->getLocalBounds()); // covers the whole (scaled) view
     setVisible (true);
@@ -54,6 +51,7 @@ void SystemPanel::openWith (const sys::SecurityReport& r)
 
 void SystemPanel::close()
 {
+    theme::releaseKeyboard (*this);
     setVisible (false);
 }
 
@@ -79,116 +77,43 @@ void SystemPanel::resized()
     // fit the content: title + subtitle, the cards, the buttons
     const float cardW = (float) (w - 44);
     float content = 16.0f + 22.0f + 16.0f + 10.0f + 10.0f + 26.0f + 16.0f;
-    content += cardHeight (cardW, computerRows(), computerNote()) + 8.0f;
-    content += cardHeight (cardW, binaryRows(), binaryNote()) + 8.0f;
-    if (report.windows)
-        content += cardHeight (cardW, hostRows(), hostNote()) + 8.0f;
+    content += cardHeight (cardW, rowsFor (sys::supportFacts (build)), windowsNote()) + 8.0f;
+    content += cardHeight (cardW, rowsFor (sys::buildFacts (build)), buildNote()) + 8.0f;
     const int h = juce::jmin ((int) std::ceil (content), getHeight() - 40);
     box = getLocalBounds().withSizeKeepingCentre (w, h);
     auto buttons = box.reduced (22, 16).removeFromBottom (26);
     closeButton.setBounds (buttons.removeFromRight (88));
     buttons.removeFromRight (8);
-    if (coreButton.isVisible())
-    {
-        coreButton.setBounds (buttons.removeFromRight (132));
-        buttons.removeFromRight (8);
-    }
     copyButton.setBounds (buttons.removeFromRight (112));
 }
 
 //==============================================================================
-std::vector<SystemPanel::Row> SystemPanel::computerRows() const
+std::vector<SystemPanel::Row> SystemPanel::rowsFor (const std::vector<sys::Fact>& facts)
 {
-    using sys::Tri;
     std::vector<Row> rows;
-    if (! report.windows)
-        return rows;
-
-    const auto& r = report;
-    if (r.tpm == Tri::yes)
-        rows.push_back ({ "TPM", r.tpmVersion == 2 ? "TPM 2.0 present" : "TPM " + juce::String (r.tpmVersion == 1 ? "1.2" : "?") + " present",
-                          r.tpmVersion == 2 ? theme::good : theme::info });
-    else
-        rows.push_back ({ "TPM", r.tpm == Tri::no ? "no TPM found" : "couldn't be read", r.tpm == Tri::no ? theme::info : theme::faint });
-
-    rows.push_back ({ "Memory integrity (HVCI)",
-                      r.memoryIntegrity == Tri::yes ? juce::String ("on") + (r.memoryIntegrityAudit ? " (audit mode)" : "")
-                      : r.memoryIntegrity == Tri::no ? juce::String ("off") : juce::String ("couldn't be read"),
-                      r.memoryIntegrity == Tri::yes ? theme::good : r.memoryIntegrity == Tri::no ? theme::info : theme::faint });
+    for (auto& f : facts)
+        rows.push_back ({ f.name, f.value, f.good ? theme::good : theme::warn });
     return rows;
 }
 
-juce::String SystemPanel::computerNote() const
+juce::String SystemPanel::windowsNote() const
 {
-    if (! report.windows)
-        return "TPM 2.0 and Memory integrity are Windows features. On " + report.os
+    if (! build.windows)
+        return "TPM 2.0 and Memory integrity are Windows features. On " + build.os
                + ", UTILITYZER is an ordinary user-space plug-in: there is nothing to configure.";
-    return "UTILITYZER needs neither and works with both turned on: it is a user-mode plug-in without kernel drivers, "
-           "and it keeps nothing in the TPM. If Windows says memory integrity can't be turned on, an incompatible driver "
-           "is the cause - Core isolation details in Windows Security lists it (older hardware drivers are the usual culprits).";
+    return "Leave everything in Windows Security > Device security turned on. If Windows says Memory integrity can't be turned "
+           "on, an old hardware driver is the cause: Core isolation details lists it. To see your TPM, run tpm.msc.";
 }
 
-std::vector<SystemPanel::Row> SystemPanel::binaryRows() const
+juce::String SystemPanel::buildNote() const
 {
-    using sys::Tri;
-    const auto& r = report;
-    auto yesNo = [] (Tri t, const juce::String& yes, const juce::String& no)
-    {
-        return Row { {}, t == Tri::yes ? yes : t == Tri::no ? no : juce::String ("couldn't be read"),
-                     t == Tri::yes ? theme::good : t == Tri::no ? theme::warn : theme::faint };
-    };
-
-    std::vector<Row> rows;
-    rows.push_back ({ "Kernel drivers", "none - user-mode VST3 plug-in", theme::good });
-    if (! r.windows)
-        return rows;
-
-    auto add = [&rows] (const juce::String& name, Row row)
-    {
-        row.name = name;
-        rows.push_back (row);
-    };
-    add ("ASLR", yesNo (r.aslr, r.highEntropy == Tri::yes ? "yes, high-entropy" : "yes", "no"));
-    add ("DEP / NX", yesNo (r.dep, "yes", "no"));
-    add ("Control Flow Guard", yesNo (r.cfg, "yes", "not in this build"));
-    add ("CET shadow stack", yesNo (r.cet, "compatible", "not marked compatible"));
-    return rows;
-}
-
-juce::String SystemPanel::binaryNote() const
-{
-    using sys::Tri;
-    if (! report.windows)
-        return report.binary;
-    if (report.cfg == Tri::no || report.cet == Tri::no)
-        return "This build comes from the MinGW toolchain, which doesn't add Control Flow Guard or the CET flag; builds made "
-               "with Visual Studio (the included GitHub workflow) have both. Neither is needed for memory integrity or TPM 2.0.";
-    return "Built with the Windows exploit mitigations: memory bugs are much harder to exploit, and the plug-in loads in hosts "
-           "that enforce them.";
-}
-
-juce::String SystemPanel::hostNote() const
-{
-    return "What the host process runs with - set by the DAW, shown for reference.";
-}
-
-std::vector<SystemPanel::Row> SystemPanel::hostRows() const
-{
-    using sys::Tri;
-    const auto& r = report;
-    auto onOff = [] (const juce::String& name, Tri t, const juce::String& extra = {})
-    {
-        return Row { name, t == Tri::yes ? "on" + extra : t == Tri::no ? juce::String ("off") : juce::String ("unknown"),
-                     t == Tri::yes ? theme::good : t == Tri::no ? theme::info : theme::faint };
-    };
-    std::vector<Row> rows;
-    if (! report.windows)
-        return rows;
-    rows.push_back (onOff ("DEP", r.hostDep));
-    rows.push_back (onOff ("ASLR", r.hostAslr));
-    rows.push_back (onOff ("Control Flow Guard", r.hostCfg));
-    rows.push_back (onOff ("Hardware stack protection", r.hostShadowStack, r.hostShadowStackStrict ? " (strict)" : ""));
-    return rows;
+    if (! build.windows)
+        return {};
+    if (! build.hardened)
+        return "This build comes from the MinGW toolchain, which doesn't add Control Flow Guard or the CET flag; the released "
+               "builds (Visual Studio) have both. Neither is needed for Memory integrity or TPM 2.0.";
+    return "These are the Windows exploit mitigations the plug-in is built with. UTILITYZER only states facts about itself: it "
+           "doesn't inspect your PC or your DAW.";
 }
 
 float SystemPanel::cardHeight (float width, const std::vector<Row>& rows, const juce::String& note)
@@ -275,17 +200,13 @@ void SystemPanel::paint (juce::Graphics& g)
     g.drawText ("SYSTEM & SECURITY", r.removeFromTop (22.0f), juce::Justification::centredLeft);
     g.setFont (theme::font (12.0f));
     g.setColour (theme::dim);
-    g.drawText (productLine() + dot + report.os, r.removeFromTop (16.0f), juce::Justification::centredLeft, true);
+    g.drawText (productLine() + dot + build.os, r.removeFromTop (16.0f), juce::Justification::centredLeft, true);
     r.removeFromTop (10.0f);
 
-    const auto host = report.host.isNotEmpty() ? report.host.upToLastOccurrenceOf (".", false, false).toUpperCase()
-                                               : juce::String ("HOST");
     struct Card { juce::String title; std::vector<Row> rows; juce::String note; };
-    std::vector<Card> cards;
-    cards.push_back ({ "THIS COMPUTER: TPM 2.0 & MEMORY INTEGRITY", computerRows(), computerNote() });
-    cards.push_back ({ "UTILITYZER (THIS BINARY)", binaryRows(), binaryNote() });
-    if (report.windows)
-        cards.push_back ({ "YOUR DAW: " + host, hostRows(), hostNote() });
+    const Card cards[] = { { build.windows ? "WORKS WITH WINDOWS SECURITY FULLY ON" : "TPM 2.0 & MEMORY INTEGRITY",
+                             rowsFor (sys::supportFacts (build)), windowsNote() },
+                           { "THIS BUILD OF UTILITYZER", rowsFor (sys::buildFacts (build)), buildNote() } };
 
     for (auto& c : cards)
     {

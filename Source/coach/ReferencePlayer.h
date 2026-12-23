@@ -63,7 +63,10 @@ public:
 
     // ---- message thread ----
     void load (const juce::File& f);
-    void unload();
+    /** Ejects the track; 'why' is shown as the status. */
+    void unload (const juce::String& why = {});
+    /** The file asked for last - loading, loaded or refused - or none. */
+    const juce::File& getRequestedFile() const noexcept { return requested; }
     bool isLoading() const noexcept { return loading.load(); }
     juce::String getStatus() const;
     std::shared_ptr<const Track> getTrack() const;
@@ -98,6 +101,7 @@ private:
     void jumpTo (double filePosition) noexcept;
 
     std::unique_ptr<Loader> loader;
+    juce::File requested; // message thread
     std::atomic<bool> loading { false }, trackReady { false };
     mutable juce::CriticalSection guiLock;
     std::shared_ptr<Track> guiTrack;

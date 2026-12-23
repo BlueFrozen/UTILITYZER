@@ -186,7 +186,10 @@ A key from a full mix is an estimate: modal music, key changes, atonal or very p
 ## How it works
 The analysis splits the signal into sub (30-60 Hz), low bass (60-120 Hz), upper bass (120-250 Hz) and low mids (250-500 Hz) and compares each band's level with the 500 Hz - 2 kHz reference region, so the balance is independent of how loud the song is. It also measures mono compatibility per band, punch (crest factor of the bass), consistency (how much the bass level moves between notes), rumble below 30 Hz and standout notes (from the note map).
 
-Each value is compared with the target's range: a genre preset (informed estimates), the average of your reference songs with a tag (mean and spread), or one song. WHOLE SONG integrates since RESET; LAST SECONDS follows the music.
+Each value is compared with the target's range: a genre (informed estimates), the average of your reference songs with a tag (mean and spread), or one song. WHOLE SONG integrates since RESET; LAST SECONDS follows the music.
+
+## Choosing the target
+Click it to open the genre browser: families on the left, their groups as tabs, all genres of a group on one page, your own references first. Point at a genre to see who makes it, its targets and how to master it; type to search for a genre or an artist.
 
 ## Reading it
 Problems first, then things to check, then what is fine. Every finding states the measured value, the target range and what typically causes it in an untreated room.)" },
@@ -208,7 +211,7 @@ Turn the player's volume normalisation off and its volume to 100 %, otherwise yo
 ## How it works
 The file is decoded into memory (up to 12 minutes) on a background thread, analysed (loudness, bass statistics) and converted to the session's sample rate with a windowed-sinc interpolator (Kaiser window, 512 phases; distortion and aliasing measure about -100 dB in the tests). Switching crossfades over 30 ms.
 
-The reference replaces the signal after the meters: loudness, Feedback and Compare keep measuring your master, so B never pollutes your statistics. The spectrum, the scopes and the Bass Room readouts show what you hear.
+The reference replaces the signal after the meters: loudness, Feedback and Compare keep measuring your master, so B never pollutes your statistics. The spectrum, the scopes and the Bass Room readouts show what you hear. An export (offline render) always contains A, even with B still selected.
 
 ## Modes
 FREE plays the reference on its own and continues where you left it. CUE restarts it at the cue point every time you press B. SYNC follows the DAW's playhead (project 0:00 plays the cue point) - for versions of the same song. Right-click the waveform to set the cue point.)" },
@@ -338,7 +341,9 @@ Modelled on the dither modes of mastering limiters such as FabFilter Pro-L 2 (Ba
 
 Memory integrity (Core isolation, HVCI) runs the kernel's code-integrity checks inside a virtualised environment and refuses kernel drivers that aren't compatible. UTILITYZER is a user-mode VST3 plug-in with no drivers, so it runs unchanged with it on. The TPM stores keys for BitLocker, Windows Hello and the like; UTILITYZER doesn't use it.
 
-What a plug-in can carry are user-mode exploit mitigations: ASLR (random load address, high-entropy on 64-bit), DEP (data can't be executed), Control Flow Guard (indirect calls checked against valid targets) and CET shadow-stack compatibility (return addresses checked by the CPU). The panel reads all of them live from the loaded binary and from your DAW's process.)" },
+What a plug-in can carry are user-mode exploit mitigations: ASLR (random load address, high-entropy on 64-bit), DEP (data can't be executed), Control Flow Guard (indirect calls checked against valid targets) and CET shadow-stack compatibility (return addresses checked by the CPU). The released Windows builds have all of them; it is checked on the finished file before every release.
+
+UTILITYZER states facts about itself only: it doesn't look at your PC's TPM, its security settings or your DAW.)" },
 };
 } // namespace
 

@@ -19,7 +19,7 @@ void LoudnessPanel::resized()
     target.setBounds (getLocalBounds().reduced (10).removeFromTop (22).removeFromRight (juce::jlimit (96, 150, getWidth() - 132)));
 }
 
-void LoudnessPanel::refresh (double dt)
+void LoudnessPanel::refresh (double dt, bool covered)
 {
     const auto& L = proc.getLoudness();
     momentary = L.getMomentary();
@@ -42,7 +42,8 @@ void LoudnessPanel::refresh (double dt)
         histSt[(size_t) histPos] = shortTerm;
         histPos = (histPos + 1) % historyLen;
     }
-    repaint();
+    if (! covered)
+        repaint();
 }
 
 void LoudnessPanel::animate (double dt)

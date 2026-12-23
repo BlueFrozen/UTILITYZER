@@ -43,6 +43,7 @@ private:
     juce::Rectangle<float> srcStatusArea, bitStatusArea, shapeCaption, peakArea;
     juce::String srcStatus, bitStatus;
     void showStandardValues (bool rates);
+    ml::DitherTheory theory;
     float previewPeak = -200.0f;
     double clipUntil = 0.0;
     theme::CachedBackground background;

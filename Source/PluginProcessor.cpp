@@ -1,6 +1,7 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 #include "gui/UIState.h"
+#include <limits>
 
 namespace
 {
@@ -10,6 +11,24 @@ juce::NormalisableRange<float> logRange (float lo, float hi)
 {
     juce::NormalisableRange<float> r (lo, hi);
     r.setSkewForCentre (std::sqrt (lo * hi));
+    return r;
+}
+
+/** The gain knobs: -24 to +24 dB in steps of 0.1 dB, each step exactly the number it says. JUCE counts the
+    steps from the start of the range, and where a multiply-add is one operation (Apple Silicon) 0 dB came
+    out as 0.0000004 dB. */
+juce::NormalisableRange<float> gainRange()
+{
+    juce::NormalisableRange<float> r (
+        -24.0f, 24.0f,
+        [] (float start, float end, float t) { return start + (end - start) * t; },
+        [] (float start, float end, float v) { return (v - start) / (end - start); },
+        [] (float start, float end, float v)
+        {
+            const float tenths = std::round (juce::jlimit (start, end, v) * 10.0f);
+            return tenths == 0.0f ? 0.0f : tenths / 10.0f; // (never -0)
+        });
+    r.interval = 0.1f; // the step of the mouse wheel and the arrow keys
     return r;
 }
 
@@ -93,6 +112,8 @@ AudioColorProcessor::AudioColorProcessor()
     gainLink.unity = apvts.getParameter (ParamIDs::gainMatch);
     for (auto* prm : { gainLink.input, gainLink.output, gainLink.unity })
         prm->addListener (&gainLink);
+    for (auto* prm : getParameters())
+        prm->addListener (&openGestures);
 
     ui::ensureDefaults (uiState);
 }
@@ -101,6 +122,8 @@ AudioColorProcessor::~AudioColorProcessor()
 {
     for (auto* prm : { gainLink.input, gainLink.output, gainLink.unity })
         prm->removeListener (&gainLink);
+    for (auto* prm : getParameters())
+        prm->removeListener (&openGestures);
 }
 
 namespace
@@ -161,6 +184,25 @@ void AudioColorProcessor::GainLink::parameterGestureChanged (int index, bool sta
     triggerAsyncUpdate();
 }
 
+void AudioColorProcessor::OpenGestures::parameterGestureChanged (int index, bool starting)
+{
+    if (gainLinkDepth > 0) // the link's own: it lets go of them itself
+        return;
+    if (starting)
+        held.add (index);
+    else
+        held.removeFirstMatchingValue (index);
+}
+
+void AudioColorProcessor::endOpenGestures()
+{
+    const auto held = openGestures.held; // (ending them takes them out)
+    for (int index : held)
+        if (auto* prm = getParameters()[index])
+            prm->endChangeGesture();
+    gainLink.flush();
+}
+
 void AudioColorProcessor::GainLink::applyPending()
 {
     const bool on = unity->getValue() > 0.5f;
@@ -168,7 +210,7 @@ void AudioColorProcessor::GainLink::applyPending()
 
     // a knob is being turned: the host records the other one too, as a gesture of its own
     for (size_t side : { (size_t) 0, (size_t) 1 })
-        if (on && touching[side].load() && ! mirrored[side])
+        if (on && touching[side].load() && ! mirrored[side] && ! touching[1 - side].load())
         {
             mirrored[side] = true;
             (side == 0 ? output : input)->beginChangeGesture();
@@ -283,15 +325,14 @@ juce::AudioProcessorValueTreeState::ParameterLayout AudioColorProcessor::createL
         AudioParameterFloatAttributes()
             .withStringFromValueFunction ([] (float v, int) { return ml::PreviewBits::format (v); })
             .withValueFromStringFunction ([] (const String& t) { return (float) ml::PreviewBits::parse (t); })));
-    layout.add (std::make_unique<AudioParameterBool> (ParameterID { ParamIDs::dither, 1 }, "Dither", true));
+    // off until asked for: a plug-in that opens with DITHER lit looks as if it adds noise to the master
+    layout.add (std::make_unique<AudioParameterBool> (ParameterID { ParamIDs::dither, 1 }, "Dither", false));
 
     // ---- Utility ----
     layout.add (std::make_unique<AudioParameterBool> (ParameterID { ParamIDs::utilBypass, 1 }, "Utility Bypass", false));
-    layout.add (std::make_unique<AudioParameterFloat> (ParameterID { ParamIDs::gain, 1 }, "Gain",
-                                                       NormalisableRange<float> (-24.0f, 24.0f, 0.1f), 0.0f,
+    layout.add (std::make_unique<AudioParameterFloat> (ParameterID { ParamIDs::gain, 1 }, "Gain", gainRange(), 0.0f,
                                                        AudioParameterFloatAttributes().withLabel ("dB").withValueFromStringFunction (textToNumber (0.0f))));
-    layout.add (std::make_unique<AudioParameterFloat> (ParameterID { ParamIDs::inputGain, 2 }, "Input Gain",
-                                                       NormalisableRange<float> (-24.0f, 24.0f, 0.1f), 0.0f,
+    layout.add (std::make_unique<AudioParameterFloat> (ParameterID { ParamIDs::inputGain, 2 }, "Input Gain", gainRange(), 0.0f,
                                                        AudioParameterFloatAttributes().withLabel ("dB").withValueFromStringFunction (textToNumber (0.0f))));
     layout.add (std::make_unique<AudioParameterBool> (ParameterID { ParamIDs::invertL, 1 }, "Invert Left", false));
     layout.add (std::make_unique<AudioParameterBool> (ParameterID { ParamIDs::invertR, 1 }, "Invert Right", false));
@@ -549,7 +590,8 @@ void AudioColorProcessor::processChunk (juce::AudioBuffer<float>& buffer, int st
 
     // ================= Delta selection (crossfaded when switching between effects) =================
     // A/B: while you listen to the reference, no delta plays (the delta is about your chain)
-    const bool wantB = abWantB.load() && refPlayer.hasTrack();
+    // and an export always holds your master, never the reference song that happened to be playing
+    const bool wantB = abWantB.load() && refPlayer.hasTrack() && ! isNonRealtime();
     const int wantDelta = wantB ? 0 : juce::jlimit (0, (int) numDeltaTargets - 1, (int) pDeltaStage->load());
     if (wantDelta != deltaPlaying)
     {
@@ -1030,10 +1072,8 @@ void AudioColorProcessor::repairParameters() noexcept
             p->setValueNotifyingHost (p->getDefaultValue());
 }
 
-void AudioColorProcessor::migrateLegacyParameters (juce::ValueTree& params)
+void AudioColorProcessor::migrateLegacyParameters (juce::ValueTree& params, int savedFormat)
 {
-    // before 1.4 the preview's sample rate was a choice (an index into the standard rates) and the
-    // word length an integer 8-32; both are free sliders now, under new IDs
     auto find = [&params] (const juce::String& id)
     {
         for (auto child : params)
@@ -1048,12 +1088,21 @@ void AudioColorProcessor::migrateLegacyParameters (juce::ValueTree& params)
         p.setProperty ("value", value, nullptr);
         params.appendChild (p, nullptr);
     };
+    // before 1.4 the preview's sample rate was a choice (an index into the standard rates) and the
+    // word length an integer 8-32; both are free sliders now, under new IDs
     if (! find (ParamIDs::srcRate).isValid())
         if (const auto old = find ("srcRate"); old.isValid())
             add (ParamIDs::srcRate, ml::PreviewRates::fromLegacyIndex ((int) std::lround ((double) old.getProperty ("value"))));
     if (! find (ParamIDs::bitDepth).isValid())
         if (const auto old = find ("bitDepth"); old.isValid())
             add (ParamIDs::bitDepth, juce::jlimit (ml::PreviewBits::minBits, ml::PreviewBits::maxBits, (double) old.getProperty ("value")));
+
+    // DITHER used to be on by default, so every session saved before format 2 has it on, asked for or
+    // not. With the bit-depth preview off it does nothing: such a session opens with it off, like a new
+    // instance. With the preview on it is part of the sound and stays as it was saved.
+    if (savedFormat < 2)
+        if (auto dither = find (ParamIDs::dither); dither.isValid() && ! ((double) find (ParamIDs::bitsOn).getProperty ("value", 0.0) > 0.5))
+            dither.setProperty ("value", 0.0, nullptr);
 }
 
 juce::AudioProcessorEditor* AudioColorProcessor::createEditor()
@@ -1064,6 +1113,7 @@ juce::AudioProcessorEditor* AudioColorProcessor::createEditor()
 void AudioColorProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
     juce::ValueTree root ("AudioColorState");
+    root.setProperty ("format", stateFormat, nullptr);
     root.appendChild (apvts.copyState(), nullptr);
     root.appendChild (uiStateCopy.get().createCopy(), nullptr); // (any thread: see UiStateCopy)
 
@@ -1085,7 +1135,7 @@ void AudioColorProcessor::setStateInformation (const void* data, int sizeInBytes
     if (params.isValid())
     {
         params = params.createCopy();
-        migrateLegacyParameters (params);
+        migrateLegacyParameters (params, (int) root.getProperty ("format", 1));
         repairSavedValues (params);
         gainLink.loading.store (true);
         apvts.replaceState (params);
@@ -1132,15 +1182,29 @@ void AudioColorProcessor::setStateInformation (const void* data, int sizeInBytes
     }
 }
 
+double AudioColorProcessor::getTailLengthSeconds() const
+{
+    if (isNonRealtime())
+        return 0.0;
+    return isListeningToReference() ? std::numeric_limits<double>::infinity() : 3.5;
+}
+
 void AudioColorProcessor::restoreReferenceFromState()
 {
     refPlayer.setMode ((int) uiState.getProperty (ui::abMode, 0));
     refPlayer.setCue ((double) uiState.getProperty (ui::abCue, 0.0));
     abMatch.store ((bool) uiState.getProperty (ui::abMatch, true));
-    const juce::File f (uiState.getProperty (ui::abFile).toString());
-    const auto current = refPlayer.getTrack();
-    if (f.existsAsFile() && (current == nullptr || current->file != f) && ! refPlayer.isLoading())
-        refPlayer.load (f);
+
+    const auto path = uiState.getProperty (ui::abFile).toString();
+    const auto file = juce::File::isAbsolutePath (path) ? juce::File (path) : juce::File(); // (or a path from another system)
+    if (path.isNotEmpty() && file == refPlayer.getRequestedFile())
+        return; // loaded, or on its way
+    setListeningToReference (false);
+    if (file.existsAsFile())
+        refPlayer.load (file);
+    else // the session keeps the path: the song may be there on the computer it came from
+        refPlayer.unload (path.isEmpty() ? juce::String()
+                                         : "Can't find " + path.replaceCharacter ('\\', '/').fromLastOccurrenceOf ("/", false, false));
 }
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()

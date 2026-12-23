@@ -93,7 +93,7 @@ AudioColorView::AudioColorView (AudioColorProcessor& p)
 
     // ---- system & security overlay ----
     infoButton.getProperties().set ("keepCase", true);
-    infoButton.setTooltip ("About UTILITYZER, and Windows security: TPM 2.0, Memory integrity and the plug-in's exploit protection");
+    infoButton.setTooltip ("About UTILITYZER: version, TPM 2.0 and Memory integrity support, and how this build is protected");
     infoButton.onClick = [this] { openSystemPanel(); };
     addAndMakeVisible (infoButton);
 
@@ -163,6 +163,17 @@ AudioColorView::AudioColorView (AudioColorProcessor& p)
     referenceDialog.onSaved = [this] (const juce::String& key, const juce::String& message) { coachPanel.referenceSaved (key, message); };
     addChildComponent (referenceDialog);
     addChildComponent (systemPanel);
+
+    // ---- the genre browser: the target to judge against, and the genre tag of a new reference ----
+    coachPanel.onBrowse = [this] (GenreBrowser::Request r) { openGenreBrowser (std::move (r)); };
+    coachPanel.onConfirm = [this] (ConfirmBox::Request r)
+    {
+        helpBubble.dismiss();
+        confirmBox.ask (std::move (r));
+    };
+    referenceDialog.onBrowse = [this] (GenreBrowser::Request r) { openGenreBrowser (std::move (r)); };
+    addChildComponent (genreBrowser);
+    addChildComponent (confirmBox);
 
     // the Bass Room's genre scales and tips judge against the Feedback panel's target
     bass.getTarget = [this] { return coachPanel.currentTarget(); };
@@ -271,7 +282,7 @@ void AudioColorView::updatePage()
         c->setVisible (analyzer);
     for (juce::Component* c : std::initializer_list<juce::Component*> { &utilityPanel, &widthPanel, &vectorScope, &preview, &deltaPanel })
         c->setVisible (! analyzer);
-    scope.setRunning (analyzer);
+    scope.setRunning (analyzer && ! covered);
 
     resized();
     chassis.invalidate();
@@ -311,6 +322,14 @@ bool AudioColorView::openHelp (const juce::String& id)
         return true;
     }
     return false;
+}
+
+void AudioColorView::openGenreBrowser (GenreBrowser::Request r)
+{
+    if (genreBrowser.isOpen()) // (the click that opened it can report twice)
+        return;
+    helpBubble.dismiss();
+    genreBrowser.open (std::move (r), *this);
 }
 
 void AudioColorView::openSystemPanel()
@@ -361,6 +380,25 @@ void AudioColorView::tick (double now)
         updatePage();
 
     hub.update();
+
+    // A page over the whole window (the genre browser, HOW IT WORKS): nothing under it can be seen, and
+    // every repaint down there draws that page again as well, up to 240 times a second. Only what is
+    // collected on this thread goes on: the analysis (above) and the loudness history.
+    if (const bool hidden = genreBrowser.isOpen() || helpWindow.isOpen(); hidden != covered)
+    {
+        covered = hidden;
+        scope.setRunning (currentPage == analyzerPage && ! covered);
+    }
+    if (covered)
+    {
+        if (now - lastSlow >= 1.0 / 30.0)
+        {
+            loudness.refresh (juce::jlimit (0.001, 0.25, now - lastSlow), true);
+            lastSlow = now;
+        }
+        return;
+    }
+
     if (currentPage == utilityPage)
     {
         widthPanel.refresh (dt);
@@ -440,7 +478,7 @@ void AudioColorView::paintChassis (juce::Graphics& g)
     g.fillAll();
     theme::textureFill (g, getLocalBounds().toFloat(), 0.8f);
     for (auto* c : getChildren())
-        if (c->isVisible() && c->isOpaque() && c != &referenceDialog && c != &systemPanel && c != &helpWindow)
+        if (c->isVisible() && c->isOpaque() && c != &referenceDialog && c != &systemPanel && c != &genreBrowser && c != &helpWindow)
             theme::panelShadow (g, c->getBounds().toFloat());
 
     // ---- header bar: a raised strip ----
@@ -605,6 +643,9 @@ void AudioColorView::resized()
 
     referenceDialog.setBounds (getLocalBounds());
     systemPanel.setBounds (getLocalBounds());
+    confirmBox.setBounds (getLocalBounds());
+    if (genreBrowser.isOpen())
+        genreBrowser.setBounds (getLocalBounds());
 
     r.reduce (8, 8);
     if (currentPage == utilityPage)
@@ -730,6 +771,8 @@ AudioColorEditor::AudioColorEditor (AudioColorProcessor& p) : AudioProcessorEdit
 
 AudioColorEditor::~AudioColorEditor()
 {
+    juce::PopupMenu::dismissAllActiveMenus(); // (as JUCE's plug-in wrappers do; the standalone app doesn't)
+    proc.endOpenGestures();
     setLookAndFeel (nullptr);
 }
 

@@ -70,6 +70,48 @@ struct Metadata
 };
 
 //==============================================================================
+/** For one-line fields and lists: pasted text, song tags and web pages can hold line breaks, tabs and
+    other control characters. Each run of them becomes one space. */
+inline juce::String oneLine (const juce::String& text, int maxLength = 300)
+{
+    juce::String out;
+    int length = 0;
+    bool gap = false;
+    for (auto p = text.getCharPointer(); ! p.isEmpty() && length < maxLength;)
+    {
+        const auto c = p.getAndAdvance();
+        if (c <= 32 || (c >= 0x7f && c <= 0xa0) || c == 0x2028 || c == 0x2029 || juce::CharacterFunctions::isWhitespace (c))
+        {
+            gap = length > 0;
+            continue;
+        }
+        if (gap)
+        {
+            if (length + 2 > maxLength)
+                break;
+            out += ' ';
+            ++length;
+            gap = false;
+        }
+        out += c;
+        ++length;
+    }
+    return out;
+}
+
+/** The first link in a text ("A Song by Some Artist", a line break, "https://...", another one), or its
+    first word if there is none. */
+inline juce::String firstLink (juce::String text)
+{
+    const int https = text.indexOfIgnoreCase ("https://"), http = text.indexOfIgnoreCase ("http://");
+    if (const int start = https < 0 ? http : http < 0 ? https : juce::jmin (http, https); start > 0)
+        text = text.substring (start);
+    text = text.trimStart();
+    if (const int end = text.indexOfAnyOf (" \t\r\n"); end >= 0)
+        text = text.substring (0, end);
+    return text.trimCharactersAtStart ("<\"'(").trimCharactersAtEnd (">\"').,;");
+}
+
 namespace detail
 {
 struct Parts
@@ -80,16 +122,9 @@ struct Parts
     juce::String raw;
 };
 
-inline Parts split (juce::String text)
+inline Parts split (const juce::String& text)
 {
     Parts p;
-    text = text.trim();
-    // a link pasted inside a sentence ("check this: https://...") - take the first URL-looking word
-    const int http = text.indexOfIgnoreCase ("http");
-    if (http > 0)
-        text = text.substring (http);
-    text = text.upToFirstOccurrenceOf (" ", false, false).upToFirstOccurrenceOf ("\n", false, false)
-               .trimCharactersAtStart ("<\"'(").trimCharactersAtEnd (">\"').,;");
     p.raw = text;
 
     auto rest = text.contains ("://") ? text.fromFirstOccurrenceOf ("://", false, false) : text;
@@ -124,12 +159,12 @@ inline juce::String escape (const juce::String& s) { return juce::URL::addEscape
 inline LinkInfo parseLink (const juce::String& text)
 {
     LinkInfo info;
-    const auto trimmed = text.trim();
+    const auto link = firstLink (text);
 
     // spotify:track:<id> URIs from the desktop app
-    if (trimmed.startsWithIgnoreCase ("spotify:"))
+    if (link.startsWithIgnoreCase ("spotify:"))
     {
-        auto bits = juce::StringArray::fromTokens (trimmed, ":", "");
+        auto bits = juce::StringArray::fromTokens (link, ":", "");
         if (bits.size() >= 3)
         {
             info.service = Service::spotify;
@@ -140,7 +175,7 @@ inline LinkInfo parseLink (const juce::String& text)
         return info;
     }
 
-    const auto p = detail::split (trimmed);
+    const auto p = detail::split (link);
     const auto& h = p.host;
     auto path = p.path;
 
@@ -427,6 +462,8 @@ inline Metadata parseMetadata (const LinkInfo& info, const juce::String& body)
         }
     }
 
+    md.title = oneLine (md.title);
+    md.artist = oneLine (md.artist);
     md.ok = md.title.isNotEmpty();
     return md;
 }

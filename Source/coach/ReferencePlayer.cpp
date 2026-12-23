@@ -154,6 +154,7 @@ ReferencePlayer::~ReferencePlayer()
 void ReferencePlayer::load (const juce::File& f)
 {
     loader.reset(); // stops a load in progress
+    requested = f;
     loading.store (true);
     {
         const juce::ScopedLock sl (guiLock);
@@ -163,13 +164,14 @@ void ReferencePlayer::load (const juce::File& f)
     loader->startThread();
 }
 
-void ReferencePlayer::unload()
+void ReferencePlayer::unload (const juce::String& why)
 {
     loader.reset();
+    requested = juce::File();
     loading.store (false);
     publish (nullptr);
     const juce::ScopedLock sl (guiLock);
-    status = {};
+    status = why;
 }
 
 juce::String ReferencePlayer::getStatus() const

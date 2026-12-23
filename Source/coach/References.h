@@ -2,6 +2,7 @@
 
 #include "BassCoach.h"
 #include "GenreTaxonomy.h"
+#include "ReferenceLinks.h"
 #include "../dsp/BassImpactMeter.h"
 #include <juce_data_structures/juce_data_structures.h>
 
@@ -86,15 +87,19 @@ public:
             {
                 Reference ref;
                 ref.id = r.getProperty ("id").toString();
-                ref.name = r.getProperty ("name").toString();
-                ref.tag = r.getProperty ("tag").toString();
-                ref.artist = r.getProperty ("artist").toString();
+                ref.name = links::oneLine (r.getProperty ("name").toString());
+                ref.tag = links::oneLine (r.getProperty ("tag").toString());
+                ref.artist = links::oneLine (r.getProperty ("artist").toString());
                 ref.source = r.getProperty ("source", "daw").toString();
                 ref.url = r.getProperty ("url").toString();
                 ref.path = r.getProperty ("path").toString();
                 ref.created = (juce::int64) r.getProperty ("created", 0);
                 auto& m = ref.m;
-                auto get = [&r] (const char* key, double def) { return (double) r.getProperty (key, def); };
+                auto get = [&r] (const char* key, double def)
+                {
+                    const double v = r.getProperty (key, def);
+                    return std::isfinite (v) ? v : def; // (a damaged or hand-edited file)
+                };
                 m.sub = get ("sub", 0); m.lowBass = get ("lowBass", 0); m.upperBass = get ("upperBass", 0); m.lowMid = get ("lowMid", 0);
                 m.lowSide = get ("lowSide", -60); m.lowCrest = get ("lowCrest", 6); m.lowStd = get ("lowStd", 3); m.rumble = get ("rumble", -30);
                 m.mixLufs = get ("mixLufs", -200); m.bassLufs = get ("bassLufs", -200); m.mixRms = get ("mixRms", -200);
@@ -262,9 +267,11 @@ inline Target targetFromReferences (const std::vector<const Reference*>& songs, 
     return t;
 }
 
-/** key: "preset:<name>", "avg:<tag>" or "ref:<id>". Falls back to the first preset. */
+/** key: "preset:<name>", "avg:<tag>" or "ref:<id>". Songs that aren't in this computer's library (a
+    session from another one) fall back to the genre their tag names, anything else to the first preset. */
 inline Target resolveTarget (const juce::String& key, const ReferenceLibrary& lib)
 {
+    auto name = key.fromFirstOccurrenceOf ("preset:", false, false);
     if (key.startsWith ("avg:"))
     {
         const auto tag = key.fromFirstOccurrenceOf ("avg:", false, false);
@@ -272,6 +279,7 @@ inline Target resolveTarget (const juce::String& key, const ReferenceLibrary& li
         if (! songs.empty())
             return targetFromReferences (songs, Target::average, key,
                                          "your " + juce::String ((int) songs.size()) + " '" + tag + "' reference" + (songs.size() == 1 ? "" : "s"));
+        name = tag;
     }
     else if (key.startsWith ("ref:"))
     {
@@ -280,7 +288,7 @@ inline Target resolveTarget (const juce::String& key, const ReferenceLibrary& li
     }
 
     Target t;
-    const auto* preset = findGenre (key.fromFirstOccurrenceOf ("preset:", false, false));
+    const auto* preset = findGenre (name);
     if (preset == nullptr)
         preset = &builtInProfiles().front();
     t.kind = Target::preset;

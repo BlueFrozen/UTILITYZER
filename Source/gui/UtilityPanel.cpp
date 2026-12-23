@@ -99,6 +99,9 @@ UtilityPanel::UtilityPanel (AudioColorProcessor& p)
             return juce::jlimit (-24.0, 24.0, ml::parseNumber (t).value_or (k.getValue()));
         };
         k.updateText();
+        // the linked knob is let go together with this one: grabbing it right after would otherwise begin
+        // a second gesture on it inside the first, and the host may stop recording it halfway
+        k.onDragEnd = [this] { proc.finishGainMove(); };
         zero.getProperties().set ("keepCase", true);
         zero.setTooltip ("Reset the " + what + " gain to unity (0 dB)");
         zero.onClick = [this, id] { setParam (id, 0.0f); };
