@@ -156,7 +156,7 @@ Processing order: pitch > input gain > DC filter > polarity > phase offset > wid
 
 What usually suffers from a pitch shift is the attack of a drum: it gets smeared over a whole window, or lands a few milliseconds early or late. Here a detector finds every hit ahead of time (that is what the 120 ms are for), and all algorithms but SAMPLER line their grains up so that the hit plays exactly at its own moment. What has to be repeated or left out is taken from between the hits. In the tests, hits stay in place to the sample, tones land within 0.2 cents and 0.02 dB of where they belong (VOCAL gives them the level the voice has there), and nothing of a hit is heard before it (20 dB down or more).
 
-Small moves sound best: up to about 3 semitones is hard to hear, an octave always leaves traces. A higher pitch can raise the peaks: check the true peak after it. The **SCALE** panel shows the key you end up in, and **UNITY GAIN** takes the pitch into account.
+Small moves sound best: up to about 3 semitones is hard to hear, an octave always leaves traces. A higher pitch can raise the peaks: check the true peak after it. The **SCALE** panel shows the key you end up in, and **UNITY GAIN** takes the pitch into account. The knob can be automated: in DAWs that send automation together with the audio (the way VST3 means it) a change is heard exactly where you drew it; where automation comes with the audio that leaves the plug-in (in Ardour, for example) it is heard 120 ms later.
 
 ### Dither algorithms
 

@@ -21,7 +21,7 @@ to 1.5.2 below), now under its final name, for Windows, macOS and Linux.
   *CLASSIC* (spliced, like the first digital pitch shifters), *BEATS* and *SAMPLER* (gritty 40 ms
   cycles). A hit finder that works ahead of the music keeps every drum hit exactly where it was, sharp
   and at full level. That takes 120 ms while PITCH is on: the host is told, and its bypass, the A/B
-  reference in SYNC, UNITY GAIN and automation all take it into account. Off, nothing is delayed or
+  reference in SYNC, UNITY GAIN and the knob's automation all take it into account. Off, nothing is delayed or
   touched.
 - **The logo and the bar under it** are solid white with a thin rainbow line around them, instead of
   being filled with the rainbow.
@@ -70,6 +70,7 @@ to 1.5.2 below), now under its final name, for Windows, macOS and Linux.
     knob was let go while it was still being turned, so recording its automation could stop halfway.
     And if the window closed in the middle of a drag, the DAW never heard that the control was let go.
   - A slow click (held longer than 0.3 s) on the help bubble or on SIGNAL CHAIN did nothing.
+  - DAWs that list a plug-in's programs showed one without a name (found by Steinberg's VST3 validator).
   - **Shift for fine moves hardly moved anything** at the speed of a careful hand, on all knobs and
     sliders. It moves them a tenth as far as without it now, and can be pressed and let go in mid-drag;
     with the mouse wheel, too.

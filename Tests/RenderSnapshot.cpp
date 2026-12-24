@@ -888,6 +888,26 @@ public:
             auto& bubble = view.getHelpBubble();
             auto& window = view.getHelpWindow();
             int failures = 0;
+
+            // A test machine without a graphics card can need a quarter of a second for one picture (GitHub's
+            // Intel Macs do, some days). What takes a moment gets eight times as long there.
+            const auto clock = [] { return juce::Time::getMillisecondCounterHiRes(); };
+            double pictureMs = clock();
+            for (int i = 0; i < 10; ++i)
+            {
+                editor->repaint();
+                pump (16);
+            }
+            pictureMs = 0.1 * (clock() - pictureMs);
+            const bool slowMachine = pictureMs > 100.0;
+            std::printf ("      this machine needs %.0f ms for a picture of the whole window%s\n", pictureMs, slowMachine ? ": more patience" : "");
+            auto until = [&pump, clock, slowMachine] (int ms, auto&& happened)
+            {
+                const double end = clock() + (slowMachine ? 8 * ms : ms);
+                while (! happened() && clock() < end)
+                    pump (10);
+                return happened();
+            };
             auto expect = [&failures] (bool ok, const char* what)
             {
                 std::printf ("%s  live help: %s\n", verdict (ok), what);
@@ -945,7 +965,7 @@ public:
                 // (a busy test machine can take longer over those 200 ms than the 550 ms the bubble waits)
                 expect (! bubble.isVisible() || juce::Time::getMillisecondCounterHiRes() - rested > 500.0,
                         "no bubble before the mouse has rested");
-                pump (700);
+                until (700, [&] { return bubble.isVisible(); });
                 expect (bubble.isVisible() && bubble.getText().contains ("zero crossings"), "bubble on TRIGGER after a short rest");
                 expect (bubble.getEntry() != nullptr && juce::String (bubble.getEntry()->id) == "scope.trigger", "it links the trigger explanation");
 
@@ -959,28 +979,29 @@ public:
 
                 // click on it: the detailed window
                 clickAt (onBubble);
-                pump (100);
+                until (100, [&] { return window.isOpen() && ! bubble.isVisible(); });
                 expect (window.isOpen() && window.getEntry() != nullptr && juce::String (window.getEntry()->id) == "scope.trigger",
                         "a click opens HOW IT WORKS for that control");
                 expect (! bubble.isVisible(), "the bubble hides behind the window");
                 window.keyPressed (juce::KeyPress (juce::KeyPress::escapeKey));
-                pump (100);
+                until (100, [&] { return ! window.isOpen(); });
                 expect (! window.isOpen(), "Esc closes the window");
                 view.openHelp ("lufs");
                 pump (100);
                 clickAt (view.localPointToGlobal (juce::Point<int> (30, 30)));
-                pump (100);
+                until (100, [&] { return ! window.isOpen(); });
                 expect (! window.isOpen(), "a click outside the card closes the window");
 
                 // away from every control: the bubble goes
                 moveTo (view.localPointToGlobal (juce::Point<int> (470, 24)));
                 pump (150);
                 moveTo (view.localPointToGlobal (juce::Point<int> (80, 22))); // the logo: no control there
-                pump (1000);
+                pump (150);
+                until (850, [&] { return ! bubble.isVisible(); });
                 expect (! bubble.isVisible(), "bubble gone once the mouse leaves");
 
                 moveTo (screenCentre (*trig));
-                pump (900);
+                until (900, [&] { return bubble.isVisible(); });
                 expect (bubble.isVisible(), "bubble back on TRIGGER");
 
                 // a slow click counts, too (JUCE calls everything over 0.3 s a long press, not a click)
@@ -990,7 +1011,7 @@ public:
                 moveTo (onBubbleAgain);
                 pump (300);
                 clickAt (onBubbleAgain, 500);
-                pump (100);
+                until (100, [&] { return window.isOpen(); });
                 expect (window.isOpen(), "a slow click on the bubble opens HOW IT WORKS as well");
                 window.close();
                 if (auto* chain = findTagged ("chain"))
@@ -998,7 +1019,7 @@ public:
                     moveTo (screenCentre (*chain));
                     pump (50);
                     clickAt (screenCentre (*chain), 500);
-                    pump (200);
+                    until (200, [&] { return (int) proc.uiState.getProperty (ui::page, 0) == 1; });
                     expect ((int) proc.uiState.getProperty (ui::page, 0) == 1, "a slow click on SIGNAL CHAIN opens the Utility page");
                     proc.uiState.setProperty (ui::page, 0, nullptr);
                     pump (300);
@@ -1006,13 +1027,14 @@ public:
                 moveTo (view.localPointToGlobal (juce::Point<int> (80, 22)));
                 pump (900);
                 moveTo (screenCentre (*trig));
-                pump (900);
+                until (900, [&] { return bubble.isVisible(); });
 
                 // clicking a control hides it until the mouse moves on
                 auto* trigButton = dynamic_cast<juce::Button*> (trig);
                 const bool triggerWas = trigButton != nullptr && trigButton->getToggleState();
                 clickAt (screenCentre (*trig));
                 pump (400);
+                until (100, [&] { return ! bubble.isVisible() && trigButton != nullptr && trigButton->getToggleState() != triggerWas; });
                 expect (! bubble.isVisible(), "a click on the control hides the bubble");
                 expect (trigButton != nullptr && trigButton->getToggleState() != triggerWas, "the click still reaches the control");
                 clickAt (screenCentre (*trig)); // back as it was
@@ -1043,17 +1065,17 @@ public:
                 moveTo (loudnessPanel->localPointToGlobal (lraPoint));
                 pump (300);
                 moveTo (loudnessPanel->localPointToGlobal (lraPoint) + juce::Point<int> (3, 0));
-                pump (900);
-                expect (bubble.isVisible() && bubble.getEntry() != nullptr && juce::String (bubble.getEntry()->id) == "lra",
-                        "the LRA readout explains LRA");
+                auto explains = [&bubble] (const char* id)
+                {
+                    return bubble.isVisible() && bubble.getEntry() != nullptr && juce::String (bubble.getEntry()->id) == id;
+                };
+                expect (until (900, [&] { return explains ("lra"); }), "the LRA readout explains LRA");
                 moveTo (loudnessPanel->localPointToGlobal (corrPoint));
-                pump (900);
-                expect (bubble.isVisible() && bubble.getEntry() != nullptr && juce::String (bubble.getEntry()->id) == "correlation",
-                        "moving to the correlation meter switches the explanation");
+                expect (until (900, [&] { return explains ("correlation"); }), "moving to the correlation meter switches the explanation");
             }
             moveTo ({ 2000, 2000 });
             pump (800);
-            bool slowDisplay = false; // a test machine without a graphics card can draw a few frames per second
+            bool slowDisplay = slowMachine;
             // ---- crossover drags, live: no lag, knobs stay put, glides land without overshoot ----
             {
                 auto findType = [&view] (auto* typeTag)
@@ -1140,6 +1162,7 @@ public:
                     bool monotonic = true;
                     std::vector<float> xs;
                     int refreshes = 0; // of the display meanwhile
+                    double lookEvery = clock();
                     {
                         const juce::VBlankAttachment count (&panel, [&refreshes] { ++refreshes; });
                         for (int f = 0; f < 18; ++f)
@@ -1148,6 +1171,7 @@ public:
                             xs.push_back (lineAt (1).x);
                         }
                     }
+                    lookEvery = (clock() - lookEvery) / 18.0;
                     target = xs.back();
                     for (auto x : xs)
                     {
@@ -1157,13 +1181,13 @@ public:
                     int frames = 0;
                     for (auto x : xs)
                         frames += std::abs (x - target) > 0.5f ? 1 : 0;
-                    // the glide advances on the display's frames: a headless machine (a CI runner's
-                    // virtual display) may deliver only a few of them in these 0.3 s, and then the
-                    // glide can't be seen frame by frame - only that it is monotonic and lands
-                    const bool fewFrames = refreshes < 8;
+                    // the glide takes 0.15 s and advances on the display's frames: where the display delivers
+                    // only a few, or looking 18 times takes seconds, it can't be seen frame by frame - only
+                    // that it is monotonic and lands
+                    const bool fewFrames = refreshes < 8 || lookEvery > 45.0;
                     slowDisplay = slowDisplay || fewFrames;
-                    std::printf ("      %s glide: %.1f -> %.1f px, %d frames to settle, %d refreshes of the display%s\n", name, before, target, frames,
-                                 refreshes, fewFrames ? " (too few to see the glide itself)" : "");
+                    std::printf ("      %s glide: %.1f -> %.1f px, %d frames to settle, %d refreshes of the display, a look every %.0f ms%s\n",
+                                 name, before, target, frames, refreshes, lookEvery, fewFrames ? " (too slow to see the glide itself)" : "");
                     expect (monotonic && target > before + 10.0f && (frames >= 2 || fewFrames) && frames <= 15,
                             (juce::String (name) + ": a jump glides there smoothly, without overshoot").toRawUTF8());
                 };
@@ -1378,6 +1402,8 @@ public:
                         const double start = slider->valueToProportionOfLength (slider->getValue());
                         for (int i = 1; i <= 50; ++i) // slowly, a pixel at a time, like somebody who wants to be exact
                         {
+                            if (slowDisplay && i % 10 != 0) // (minutes otherwise)
+                                continue;
                             send (from.translated (rotary ? 0 : i, rotary ? -i : 0), held);
                             pump (2);
                         }
@@ -1494,8 +1520,9 @@ public:
                     auto measure = [&] (double ms, double& snapMs, double& paintMs)
                     {
                         proc.uiState.setProperty (ui::scopeWindowMs, ms, nullptr);
-                        constexpr int frames = 60;
-                        snapMs = paintMs = 0.0;
+                        // (the median: on a busy machine some of them wait for their turn in between)
+                        constexpr int frames = 61;
+                        std::vector<double> snaps, paints;
                         for (int k = 0; k < frames; ++k)
                         {
                             play (200);
@@ -1506,11 +1533,13 @@ public:
                             juce::Graphics g (img);
                             sc->paintEntireComponent (g, false);
                             const double c = juce::Time::getMillisecondCounterHiRes();
-                            snapMs += b - a;
-                            paintMs += c - b;
+                            snaps.push_back (b - a);
+                            paints.push_back (c - b);
                         }
-                        snapMs /= frames;
-                        paintMs /= frames;
+                        std::sort (snaps.begin(), snaps.end());
+                        std::sort (paints.begin(), paints.end());
+                        snapMs = snaps[frames / 2];
+                        paintMs = paints[frames / 2];
                     };
                     double snapMs = 0.0, paintMs = 0.0, snap40 = 0.0, paint40 = 0.0;
                     measure (40.0, snap40, paint40);

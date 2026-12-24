@@ -84,6 +84,7 @@ juce_add_plugin(UTILITYZER
     VERSION                     ${PROJECT_VERSION}
     COMPANY_NAME                "AudioColor"
     COMPANY_COPYRIGHT           "Copyright (c) 2026 AudioColor"
+    COMPANY_WEBSITE             "https://github.com/BlueFrozen/UTILITYZER"
     BUNDLE_ID                   "com.audiocolor.utilityzer"
     DESCRIPTION                 "Master-bus analyzer and utility"
     PLUGIN_MANUFACTURER_CODE    Aclr

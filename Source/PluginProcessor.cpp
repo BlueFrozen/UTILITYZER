@@ -1251,6 +1251,11 @@ void AudioColorProcessor::setStateInformation (const void* data, int sizeInBytes
             });
         }
     }
+
+    // The latency of the loaded state, at once: a host that loads it into a running plug-in may ask before the
+    // message PITCH's switch has sent arrives (now and then Ardour's export started 120 ms off). Last of all,
+    // because the host may stop and start the plug-in from here.
+    updateLatency();
 }
 
 double AudioColorProcessor::getTailLengthSeconds() const

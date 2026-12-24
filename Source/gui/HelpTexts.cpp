@@ -255,7 +255,9 @@ What usually suffers is the attack of a drum: spread over a whole window it turn
 Seeing the hits ahead takes time: while PITCH is on, the plug-in is 120 ms behind its input - always the same, whatever the knob and the algorithm say. Your DAW is told and shifts the other tracks to match, so an export is in sync to the sample; only live playing through the plug-in feels the delay. Switching PITCH on or off can make some DAWs hiccup once. With PITCH off there is no delay, and with it on and the knob at 0 the sound is the input, bit for bit.
 
 ## Tips
-Small moves sound best: up to about 3 semitones is close to invisible, an octave always leaves traces. A higher pitch can raise the peaks, so check the true peak after it. Automate the knob freely; it follows the song to the beat.)" },
+Small moves sound best: up to about 3 semitones is close to invisible, an octave always leaves traces. A higher pitch can raise the peaks, so check the true peak after it.
+
+The knob can be automated. DAWs that send automation together with the audio, the way VST3 means it, let you hear a change exactly where you drew it. A few send it when the audio comes out of the plug-in (Ardour does): there you hear it 120 ms later.)" },
 
 { "utility.polarity", "Polarity", R"(Multiplies a channel by -1: every sample keeps its size and changes sign.
 

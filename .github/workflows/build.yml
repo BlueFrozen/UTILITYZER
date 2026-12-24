@@ -430,12 +430,14 @@ jobs:
       matrix:
         include:
           - { runner: windows-2022, name: "Windows Server 2022 (its Windows is the one between 10 21H2 and 11)" }
-          - { runner: windows-2025, name: "Windows Server 2025 (its Windows is 11 24H2)" }
+          - { runner: windows-2025, name: "Windows Server 2025 (its Windows is 11 24H2)", validator: true }
           - { runner: windows-11-arm, name: "Windows 11 on ARM (runs it in emulation)" }
     name: works on ${{ matrix.name }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     steps:
+      - uses: actions/checkout@v4
+
       - uses: actions/download-artifact@v4
         with:
           name: package-windows
@@ -468,6 +470,11 @@ jobs:
           if ($p.ExitCode -ne 0) { throw "pluginval: exit code $($p.ExitCode)" }
           "pluginval: passed"
 
+      - name: Steinberg's VST3 validator
+        if: matrix.validator
+        shell: bash
+        run: sh Tests/daw/validator.sh "C:/Program Files/Common Files/VST3/UTILITYZER.vst3"
+
       - name: Remove it again
         shell: pwsh
         run: |
@@ -484,13 +491,15 @@ jobs:
         include:
           - { runner: macos-14, name: "macOS 14 Sonoma (Apple silicon)" }
           - { runner: macos-15, name: "macOS 15 Sequoia (Apple silicon)" }
-          - { runner: macos-15-intel, name: "macOS 15 Sequoia (Intel)" }
+          - { runner: macos-15-intel, name: "macOS 15 Sequoia (Intel)", validator: true }
           - { runner: macos-26, name: "macOS 26 Tahoe (Apple silicon)" }
           - { runner: macos-26-intel, name: "macOS 26 Tahoe (Intel)" }
     name: works on ${{ matrix.name }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     steps:
+      - uses: actions/checkout@v4
+
       - uses: actions/download-artifact@v4
         with:
           name: package-macos
@@ -514,6 +523,10 @@ jobs:
           unzip -q pluginval.zip -d pluginval
           ./pluginval/pluginval.app/Contents/MacOS/pluginval --strictness-level 10 --validate-in-process --timeout-ms 900000 \
             --validate /Library/Audio/Plug-Ins/VST3/UTILITYZER.vst3
+
+      - name: Steinberg's VST3 validator
+        if: matrix.validator
+        run: sh Tests/daw/validator.sh /Library/Audio/Plug-Ins/VST3/UTILITYZER.vst3
 
   compat-linux:
     needs: linux
@@ -574,6 +587,43 @@ jobs:
           Xvfb :99 -screen 0 1600x1000x24 > /dev/null 2>&1 &
           sleep 3
           DISPLAY=:99 ./tools/AudioColorHostTest "$HOME/.vst3/UTILITYZER.vst3"
+
+  # ---- a real DAW, one that can be run without a screen: Ardour records, automates, saves, opens and exports a
+  # song with the plug-in in it (Tests/daw/ardour.sh), and Steinberg's validator has its say ----
+  daw-linux:
+    needs: linux
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { image: "ubuntu:24.04", name: "Ardour on Ubuntu 24.04", validator: true }
+          - { image: "debian:13", name: "Ardour on Debian 13" }
+    name: works in ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    container: ${{ matrix.image }}
+    timeout-minutes: 45
+    steps:
+      - name: Ardour, a virtual display
+        run: |
+          apt-get update -q
+          DEBIAN_FRONTEND=noninteractive apt-get install -q -y --no-install-recommends ardour xvfb xauth python3-numpy \
+            fonts-dejavu-core git ca-certificates cmake g++ make > /dev/null
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: package-linux
+          path: dist
+
+      - name: Record, automate, save, open, export
+        run: |
+          tar -xzf dist/UTILITYZER-$VERSION-Linux-x86_64.tar.gz
+          sh Tests/daw/ardour.sh UTILITYZER-$VERSION-Linux-x86_64/UTILITYZER.vst3
+
+      - name: Steinberg's VST3 validator
+        if: matrix.validator
+        run: xvfb-run -a sh Tests/daw/validator.sh "$PWD/UTILITYZER-$VERSION-Linux-x86_64/UTILITYZER.vst3"
 
   # Everything passed. One exception: a Mac job for which GitHub had no machine within 15 minutes ends as
   # "cancelled", not as "failure", and doesn't stand in the way ("Re-run failed jobs" tries it again).

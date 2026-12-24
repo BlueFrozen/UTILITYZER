@@ -1300,6 +1300,19 @@ void pitch()
             p.processBlock (buf, midi);
             std::memcpy (l.data() + pos, buf.getReadPointer (0), 512 * sizeof (float));
         }
+        // a preset or a session loaded while it runs: the host may ask at once, before any message is delivered
+        AudioColorProcessor running;
+        running.setPlayConfigDetails (2, 2, fs, 512);
+        running.prepareToPlay (fs, 512);
+        const int before = running.getLatencySamples();
+        running.setStateInformation (state.getData(), (int) state.getSize());
+        const int after = running.getLatencySamples();
+        juce::MemoryBlock plain;
+        AudioColorProcessor().getStateInformation (plain);
+        running.setStateInformation (plain.getData(), (int) plain.getSize());
+        const int back = running.getLatencySamples();
+        check (before == 0 && after == 5760 && back == 0,
+               juce::String::formatted ("... loaded into a running plug-in, the latency is right at once: %d, %d with PITCH, %d without", before, after, back));
         const double wanted = 500.0 * std::pow (2.0, -4.0 / 12.0);
         const double first = toneDb (l.data() + delay + 1200, 4800, wanted, fs), dry = toneDb (l.data() + delay + 1200, 4800, 500.0, fs);
         check (first > -12.6 && dry < -45.0, juce::String::formatted ("... and the first notes are already shifted (%.1f dB at the new pitch, %.0f dB at the old one)", first, dry));
