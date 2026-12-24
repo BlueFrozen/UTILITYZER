@@ -4,6 +4,7 @@
 #include "gui/Theme.h"
 #include "gui/UIState.h"
 #include "gui/AnalysisHub.h"
+#include "gui/FineSlider.h"
 #include "gui/SpectrumView.h"
 #include "gui/ScopeView.h"
 #include "gui/LoudnessPanel.h"
@@ -89,11 +90,11 @@ private:
 
     // spectrum controls
     juce::ComboBox fftSize, tilt, range;
-    juce::Slider response;
+    FineSlider response;
     juce::TextButton peakHold { "PEAK HOLD" };
 
     // scope controls
-    juce::Slider scopeWindow, scopeRefresh, scopeZoom;
+    FineSlider scopeWindow, scopeRefresh, scopeZoom;
     juce::TextButton trigger { "TRIGGER" }, freeze { "FREEZE" };
 
     // analyzer page
@@ -126,7 +127,7 @@ private:
     help::Bubble helpBubble { *this, helpWindow };
 
     void paintChassis (juce::Graphics& g);
-    static juce::ColourGradient rainbow (float x0, float x1, bool bright = false);
+    static juce::ColourGradient rainbow (float x0, float x1);
 
     struct Caption { juce::Rectangle<int> area; juce::String text; };
     theme::CachedBackground chassis;

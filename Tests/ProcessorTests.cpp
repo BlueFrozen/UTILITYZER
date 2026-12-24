@@ -1143,7 +1143,8 @@ void stateReplacesEverything()
         fresh.getStateInformation (mb);
         auto xml = juce::AudioProcessor::getXmlFromBinary (mb.getData(), (int) mb.getSize());
         auto* params = xml->getChildByName ("PARAMS");
-        const juce::StringArray unknown { ParamIDs::inputGain, ParamIDs::phaseRotate, ParamIDs::widthSolo (1), ParamIDs::ditherShape };
+        const juce::StringArray unknown { ParamIDs::inputGain, ParamIDs::phaseRotate, ParamIDs::widthSolo (1), ParamIDs::ditherShape,
+                                          ParamIDs::pitch, ParamIDs::pitchOn, ParamIDs::pitchMode };
         for (auto* p = params->getFirstChildElement(); p != nullptr;)
         {
             auto* next = p->getNextElement();
@@ -1158,6 +1159,9 @@ void stateReplacesEverything()
         setParam (used, ParamIDs::phaseRotate, 90.0f);
         setParam (used, ParamIDs::widthSolo (1), 1.0f);
         setParam (used, ParamIDs::ditherShape, 3.0f);
+        setParam (used, ParamIDs::pitch, -3.0f);
+        setParam (used, ParamIDs::pitchOn, 1.0f);
+        setParam (used, ParamIDs::pitchMode, 0.0f);
         setParam (used, ParamIDs::gain, -5.0f); // (this one is in the state)
         used.setStateInformation (old.getData(), (int) old.getSize());
         juce::StringArray kept;
@@ -1215,6 +1219,171 @@ void stateReplacesEverything()
     two.deleteFile();
 }
 
+/** PITCH: what the host is told, what a session keeps, the host's bypass, and the reference in step. */
+void pitch()
+{
+    constexpr double fs = 48000.0;
+    const auto delay = (size_t) ml::PitchShifter::latencyFor (fs);
+    juce::Random random (4);
+    std::vector<float> songL ((size_t) (fs * 1.0)), songR (songL.size());
+    for (auto* v : { &songL, &songR })
+        for (auto& x : *v)
+            x = 0.5f * (random.nextFloat() - 0.5f);
+    auto delayed = [delay] (const std::vector<float>& out, const std::vector<float>& in, size_t from)
+    {
+        for (size_t i = from; i + delay < out.size(); ++i)
+            if (out[i + delay] != in[i])
+                return false;
+        return true;
+    };
+
+    // ---- the latency the host is told ----
+    {
+        Rig rig (fs);
+        const int off = rig.proc.getLatencySamples();
+        setParam (rig.proc, ParamIDs::pitch, 3.0f); // (automation of the knob alone doesn't switch it on)
+        settle();
+        const int knob = rig.proc.getLatencySamples();
+        setParam (rig.proc, ParamIDs::pitchOn, 1.0f);
+        settle();
+        const int on = rig.proc.getLatencySamples();
+        rig.proc.setPlayConfigDetails (2, 2, 96000.0, 512);
+        rig.proc.prepareToPlay (96000.0, 512);
+        const int on96 = rig.proc.getLatencySamples();
+        setParam (rig.proc, ParamIDs::pitchOn, 0.0f);
+        settle();
+        const int offAgain = rig.proc.getLatencySamples();
+        check (off == 0 && knob == 0 && on == 5760 && on96 == 11520 && offAgain == 0,
+               juce::String::formatted ("PITCH latency for the host: off %d, knob moved %d, on %d, on at 96 kHz %d, off again %d samples", off, knob, on, on96, offAgain));
+        check (! rig.proc.apvts.getParameter (ParamIDs::pitchOn)->isAutomatable() && rig.proc.apvts.getParameter (ParamIDs::pitch)->isAutomatable(),
+               "PITCH: the knob can be automated, its switch (which changes the latency) can't");
+    }
+
+    // ---- a session: on from the first sample, with the latency known before the host asks ----
+    {
+        juce::MemoryBlock state;
+        {
+            AudioColorProcessor p;
+            setParam (p, ParamIDs::pitch, -4.0f);
+            setParam (p, ParamIDs::pitchOn, 1.0f);
+            setParam (p, ParamIDs::pitchMode, (float) ml::PitchShifter::beats);
+            p.getStateInformation (state);
+        }
+        AudioColorProcessor p;
+        p.setStateInformation (state.getData(), (int) state.getSize());
+        p.setPlayConfigDetails (2, 2, fs, 512);
+        p.prepareToPlay (fs, 512);
+        const int latency = p.getLatencySamples();
+        const auto raw = [&p] (const juce::String& id) { return p.apvts.getRawParameterValue (id)->load(); };
+        check (raw (ParamIDs::pitch) == -4.0f && raw (ParamIDs::pitchOn) > 0.5f && (int) raw (ParamIDs::pitchMode) == ml::PitchShifter::beats && latency == 5760,
+               juce::String::formatted ("PITCH in a session: %.0f st, on, algorithm %d, latency %d right after loading", (double) raw (ParamIDs::pitch),
+                                        (int) raw (ParamIDs::pitchMode), latency));
+        auto l = tone (fs, 0.6, { { 500.0, 0.25 } }), r = l;
+        juce::AudioBuffer<float> buf (2, 512);
+        juce::MidiBuffer midi;
+        for (size_t pos = 0; pos + 512 <= l.size(); pos += 512)
+        {
+            buf.copyFrom (0, 0, l.data() + pos, 512);
+            buf.copyFrom (1, 0, r.data() + pos, 512);
+            p.processBlock (buf, midi);
+            std::memcpy (l.data() + pos, buf.getReadPointer (0), 512 * sizeof (float));
+        }
+        const double wanted = 500.0 * std::pow (2.0, -4.0 / 12.0);
+        const double first = toneDb (l.data() + delay + 1200, 4800, wanted, fs), dry = toneDb (l.data() + delay + 1200, 4800, 500.0, fs);
+        check (first > -12.6 && dry < -45.0, juce::String::formatted ("... and the first notes are already shifted (%.1f dB at the new pitch, %.0f dB at the old one)", first, dry));
+    }
+
+    // ---- the host's bypass, and the transport's reset ----
+    {
+        Rig rig (fs);
+        setParam (rig.proc, ParamIDs::pitch, 5.0f);
+        setParam (rig.proc, ParamIDs::gain, 6.0f);
+        auto bypassed = [&rig] (std::vector<float> l, std::vector<float> r)
+        {
+            juce::AudioBuffer<float> buf (2, 480);
+            juce::MidiBuffer midi;
+            for (size_t pos = 0; pos + 480 <= l.size(); pos += 480)
+            {
+                buf.copyFrom (0, 0, l.data() + pos, 480);
+                buf.copyFrom (1, 0, r.data() + pos, 480);
+                rig.proc.processBlockBypassed (buf, midi);
+                std::memcpy (l.data() + pos, buf.getReadPointer (0), 480 * sizeof (float));
+                std::memcpy (r.data() + pos, buf.getReadPointer (1), 480 * sizeof (float));
+            }
+            return std::make_pair (l, r);
+        };
+        const auto off = bypassed (songL, songR);
+        const bool offSame = off.first == songL && off.second == songR;
+        setParam (rig.proc, ParamIDs::pitchOn, 1.0f);
+        settle();
+        rig.proc.prepareToPlay (fs, 512);
+        const auto on = bypassed (songL, songR);
+        check (offSame && delayed (on.first, songL, 0) && delayed (on.second, songR, 0),
+               "Host bypass: the input, bit for bit - and 120 ms later while PITCH is on, as the host was told");
+
+        auto l = songL, r = songR;
+        rig.run (l, r); // the end of it is still in the delay
+        rig.proc.reset();
+        std::vector<float> zero (12000, 0.0f), zeroR = zero;
+        rig.run (zero, zeroR);
+        float loudest = 0.0f;
+        for (auto v : zero)
+            loudest = juce::jmax (loudest, std::abs (v));
+        check (loudest < 1.0e-6f, juce::String::formatted ("After a stop the last 120 ms are forgotten, not played at the next start (loudest %.1e)", (double) loudest));
+    }
+
+    // ---- A/B in SYNC: the reference plays the moment that is heard, not the one that comes in ----
+    {
+        const auto file = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("audiocolor_ptest_sync.wav");
+        file.deleteFile();
+        {
+            juce::AudioBuffer<float> b (2, (int) songL.size());
+            b.copyFrom (0, 0, songL.data(), (int) songL.size());
+            b.copyFrom (1, 0, songR.data(), (int) songR.size());
+            juce::WavAudioFormat fmt;
+            std::unique_ptr<juce::AudioFormatWriter> w (fmt.createWriterFor (new juce::FileOutputStream (file), fs, 2, 24, {}, 0));
+            w->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
+        }
+        struct Clock : juce::AudioPlayHead
+        {
+            juce::Optional<PositionInfo> getPosition() const override
+            {
+                PositionInfo p;
+                p.setIsPlaying (true);
+                p.setTimeInSamples (now);
+                return p;
+            }
+            juce::int64 now = 0;
+        } clock;
+        Rig rig (fs, 480);
+        rig.proc.getReferencePlayer().load (file);
+        waitForReference (rig);
+        rig.proc.getReferencePlayer().setMode (coach::ReferencePlayer::modeSync);
+        rig.proc.setReferenceMatch (false);
+        rig.proc.setPlayHead (&clock);
+        setParam (rig.proc, ParamIDs::pitchOn, 1.0f); // at 0 st: the delay alone
+        settle();
+        rig.proc.prepareToPlay (fs, 480);
+        rig.proc.setListeningToReference (true);
+        juce::AudioBuffer<float> buf (2, 480);
+        juce::MidiBuffer midi;
+        double worst = 0.0;
+        for (size_t pos = 0; pos + 480 <= songL.size(); pos += 480)
+        {
+            clock.now = (juce::int64) pos;
+            buf.copyFrom (0, 0, songL.data() + pos, 480);
+            buf.copyFrom (1, 0, songR.data() + pos, 480);
+            rig.proc.processBlock (buf, midi);
+            if (pos >= 24000) // B has faded in: the same song at the same place as A would be
+                for (int i = 0; i < 480; ++i)
+                    worst = juce::jmax (worst, (double) std::abs (buf.getSample (0, i) - songL[pos + (size_t) i - delay]));
+        }
+        rig.proc.setPlayHead (nullptr);
+        check (worst < 1.0e-3, juce::String::formatted ("A/B SYNC with PITCH on: the reference is in step with the delayed mix (largest difference %.1e)", worst));
+        file.deleteFile();
+    }
+}
+
 } // namespace
 
 int run()
@@ -1238,6 +1407,7 @@ int run()
     unusualRates();
     offlineExport();
     stateReplacesEverything();
+    pitch();
     std::printf ("processor tests: %d passed, %d failed\n", passes, fails);
     return fails;
 }

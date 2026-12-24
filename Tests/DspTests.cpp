@@ -159,6 +159,8 @@ static int dumpGenres (const juce::File& out)
                ? 0 : 1;
 }
 
+#include "PitchTests.h"
+
 int main (int argc, char** argv)
 {
     if (argc == 3 && juce::String (argv[1]) == "--dump-genres")
@@ -2608,6 +2610,9 @@ int main (int argc, char** argv)
         check (sane.load() && rendered.load() > 100, "Threads: A/B player renders while loading / ejecting / seeking (blocks)", rendered.load(), 100, 0);
         wav.deleteFile();
     }
+
+    // ---- pitch ----
+    pitchtests::run();
 
     std::printf ("\n%d passed, %d failed\n", passes, failures);
     return failures == 0 ? 0 : 1;

@@ -3,6 +3,7 @@
 #include "../PluginProcessor.h"
 #include "DeltaButton.h"
 #include "FftEngine.h"
+#include "FineSlider.h"
 #include "Theme.h"
 
 /** Delta monitor. Pick an effect and hear only what it changes (its output minus its input),
@@ -58,7 +59,7 @@ private:
 
     AudioColorProcessor& proc;
     std::vector<std::unique_ptr<DeltaButton>> chips;
-    juce::Slider gainSlider;
+    FineSlider gainSlider;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> gainAtt;
     std::array<juce::TextButton, 5> quickGain;
     juce::TextButton fitButton { "FIT" }, holdButton { "HOLD" };

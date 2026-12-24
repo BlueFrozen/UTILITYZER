@@ -4,6 +4,7 @@
 #include "CrossoverAnimator.h"
 #include "DeltaButton.h"
 #include "FftEngine.h"
+#include "FineSlider.h"
 #include "Theme.h"
 #include "UIState.h"
 
@@ -69,7 +70,7 @@ private:
     AudioColorProcessor& proc;
     FftEngine fft;
 
-    std::array<juce::Slider, maxBands> knobs;
+    std::array<FineSlider, maxBands> knobs;
     std::array<std::unique_ptr<SliderAtt>, maxBands> knobAtts;
     std::array<juce::TextButton, maxBands> soloButtons, muteButtons;
     std::array<std::unique_ptr<ButtonAtt>, maxBands> soloAtts, muteAtts;

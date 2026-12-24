@@ -2,6 +2,7 @@
 
 #include "../PluginProcessor.h"
 #include "DeltaButton.h"
+#include "FineSlider.h"
 #include "Theme.h"
 #include "HelpTexts.h"
 
@@ -32,7 +33,7 @@ private:
 
     juce::TextButton srcOn { "SAMPLE RATE" }, bitsOn { "BIT DEPTH" }, dither { "DITHER" };
     juce::ComboBox srcMode, shape;
-    juce::Slider srcRate, bitDepth;
+    FineSlider srcRate, bitDepth;
     juce::TextButton srcStd { juce::CharPointer_UTF8 ("\xe2\x96\xbe") }, bitsStd { juce::CharPointer_UTF8 ("\xe2\x96\xbe") };
     DeltaButton srcDelta, bitsDelta;
     std::unique_ptr<ButtonAtt> srcOnAtt, bitsOnAtt, ditherAtt;

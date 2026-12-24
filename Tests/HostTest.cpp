@@ -121,7 +121,7 @@ int main (int argc, char** argv)
     {
         juce::StringArray on;
         for (auto* p : plugin->getParameters())
-            for (auto* name : { "SRC Preview", "Bit Depth Preview", "Dither", "Bass Listen", "Unity Gain", "DC Filter", "Invert Left", "Invert Right" })
+            for (auto* name : { "SRC Preview", "Bit Depth Preview", "Dither", "Bass Listen", "Unity Gain", "DC Filter", "Invert Left", "Invert Right", "Pitch On" })
                 if (p->getName (64) == name && p->getValue() > 0.5f)
                     on.add (name);
         check (on.isEmpty(), "Opens with everything off, dither too" + (on.isEmpty() ? juce::String() : ": on are " + on.joinIntoString (", ")));
@@ -172,6 +172,9 @@ int main (int argc, char** argv)
             { "Delta", 1.0f / 7.0f, "Delta: DC" }, { "Delta", 2.0f / 7.0f, "Delta: polarity" }, { "Delta", 3.0f / 7.0f, "Delta: phase" },
             { "Delta", 4.0f / 7.0f, "Delta: width" }, { "Delta", 5.0f / 7.0f, "Delta: gain" },
             { "Utility Bypass", 1.0f, "Utility bypassed" }, { "Utility Bypass", 0.0f, "Utility back on" },
+            { "Pitch On", 1.0f, "Pitch on at 0" }, { "Pitch", 0.625f, "Pitch +3" }, { "Pitch Algorithm", 0.0f, "Vocal" }, { "Pitch Algorithm", 0.2f, "Melody" },
+            { "Pitch", 0.0f, "Pitch -12" }, { "Pitch Algorithm", 0.6f, "Classic" }, { "Pitch Algorithm", 0.8f, "Beats" }, { "Pitch", 1.0f, "Pitch +12" },
+            { "Pitch Algorithm", 1.0f, "Sampler" }, { "Unity Gain", 0.0f, "Pitch without unity gain" }, { "Pitch Algorithm", 0.4f, "Modern" },
         };
         bool allFinite = true;
         for (auto& f : features)
@@ -187,8 +190,9 @@ int main (int argc, char** argv)
         // switch everything back off: after the fades the output must be bit-exact again
         for (auto* name : { "Listen", "Band 2 Solo", "Band 3 Mute", "Bass Listen", "SRC Preview", "Bit Depth Preview",
                             "Invert Left", "Phase Rotation", "Phase Target", "DC Filter", "Unity Gain", "Delta", "Delta Gain",
-                            "Dither Shape", "Width Band 1 Mute", "Width Band 5 Mute" })
+                            "Dither Shape", "Width Band 1 Mute", "Width Band 5 Mute", "Pitch On" })
             setParam (*plugin, name, 0.0f);
+        setParam (*plugin, "Pitch", 0.5f);
         setParam (*plugin, "DC Offset", 0.5f);
         setParam (*plugin, "Gain", 0.5f);
         setParam (*plugin, "Input Gain", 0.5f);
@@ -205,6 +209,73 @@ int main (int argc, char** argv)
         setParam (*plugin, "SRC Converter", 0.0f);
         setParam (*plugin, "Bit Depth", 0.8f); // 16 bits on the log scale
         setParam (*plugin, "Dither", 0.0f);
+        plugin->releaseResources();
+    }
+
+    // ---- pitch: the latency a DAW is told, and what it then hears ----
+    {
+        auto messages = [] { juce::MessageManager::getInstance()->runDispatchLoopUntil (150); };
+        messages(); // (what the tests above have left)
+        plugin->setRateAndBufferSizeDetails (48000.0, 512);
+        plugin->prepareToPlay (48000.0, 512);
+        const int off = plugin->getLatencySamples();
+        setParam (*plugin, "Pitch", 0.625f); // +3 semitones, but not switched on
+        messages();
+        const int knobOnly = plugin->getLatencySamples();
+        auto [stillExact, stillFinite] = run (*plugin, 48000.0, { 512, 100 }, 20, false);
+        setParam (*plugin, "Pitch On", 1.0f);
+        messages();
+        const int on = plugin->getLatencySamples();
+        check (off == 0 && knobOnly == 0 && stillExact && stillFinite && on == 5760,
+               juce::String::formatted ("Pitch: latency %d samples while off, %d on (120 ms), and off means untouched", knobOnly, on));
+
+        // a 440 Hz tone with the host's compensation applied
+        plugin->prepareToPlay (48000.0, 512);
+        juce::MidiBuffer midi;
+        std::vector<float> in (48000), out;
+        for (size_t i = 0; i < in.size(); ++i)
+            in[i] = 0.25f * (float) std::sin (2.0 * juce::MathConstants<double>::pi * 440.0 * (double) i / 48000.0);
+        auto feed = [&]
+        {
+            out.assign (in.size(), 0.0f);
+            for (size_t pos = 0; pos + 512 <= in.size(); pos += 512)
+            {
+                juce::AudioBuffer<float> buf (2, 512);
+                buf.copyFrom (0, 0, in.data() + pos, 512);
+                buf.copyFrom (1, 0, in.data() + pos, 512);
+                plugin->processBlock (buf, midi);
+                std::copy_n (buf.getReadPointer (0), 512, out.begin() + (std::ptrdiff_t) pos);
+            }
+        };
+        auto level = [&out] (double hz)
+        {
+            double re = 0.0, im = 0.0;
+            for (size_t i = 12000; i < 36000; ++i)
+            {
+                const double w = 0.5 - 0.5 * std::cos (2.0 * juce::MathConstants<double>::pi * (double) (i - 12000) / 24000.0);
+                re += w * out[i] * std::cos (2.0 * juce::MathConstants<double>::pi * hz * (double) i / 48000.0);
+                im += w * out[i] * std::sin (2.0 * juce::MathConstants<double>::pi * hz * (double) i / 48000.0);
+            }
+            return 20.0 * std::log10 (std::sqrt (re * re + im * im) / 6000.0 / 0.25 + 1.0e-9);
+        };
+        feed();
+        const double wanted = level (440.0 * std::pow (2.0, 0.25)), left = level (440.0);
+        check (std::abs (wanted) < 0.3 && left < -50.0, juce::String::formatted ("Pitch +3 through the VST3: 440 Hz comes out as 523 Hz (%.2f dB, %.0f dB left at 440)", wanted, left));
+
+        setParam (*plugin, "Pitch", 0.5f);
+        plugin->prepareToPlay (48000.0, 512);
+        feed();
+        bool same = true;
+        for (size_t i = 2400; i + 5760 + 512 < in.size(); ++i) // (first the crossfade back to 0)
+            same = same && out[i + 5760] == in[i];
+        check (same, "Pitch on at 0: the input 5760 samples later, bit for bit");
+
+        setParam (*plugin, "Pitch On", 0.0f);
+        messages();
+        plugin->prepareToPlay (48000.0, 512);
+        run (*plugin, 48000.0, { 512 }, 10, false); // the crossfade
+        auto [exact, finite] = run (*plugin, 48000.0, { 512, 33 }, 20);
+        check (plugin->getLatencySamples() == 0 && exact && finite, "Pitch off again: no latency, bit-transparent");
         plugin->releaseResources();
     }
 
@@ -298,7 +369,7 @@ int main (int argc, char** argv)
         check (badText.isEmpty(), "Every parameter's displayed value, typed back in, gives the same value (" + juce::String (textCases)
                                       + " cases)" + (badText.isEmpty() ? juce::String() : ": " + badText.joinIntoString ("; ")));
 
-        // host bypass: the output is exactly the input, whatever is engaged
+        // host bypass: the output is exactly the input, whatever is engaged (with PITCH on: later, see above)
         if (auto* bypass = plugin->getBypassParameter())
         {
             setParam (*plugin, "Gain", 0.75f);

@@ -121,7 +121,7 @@ Solo a band to hear what lives there - the 60-200 Hz band is where most low-end 
 
 { "reset", "Reset", R"(Clears all statistics: integrated loudness, LRA, maximum peaks, the feedback analysis and the bass statistics. Press it, then play your song from the start for whole-song readings.)" },
 
-{ "chain", "Signal chain", R"(What the plug-in itself does to the audio, in order: DC filter > polarity > phase offset > multiband width > unity gain > gain > DC offset > sample-rate preview > bit-depth preview. The meters read the output of the utility (before the format preview). NEUTRAL means bit-transparent.)" },
+{ "chain", "Signal chain", R"(What the plug-in itself does to the audio, in order: pitch > input gain > DC filter > polarity > phase offset > multiband width > unity gain > output gain > DC offset > sample-rate preview > bit-depth preview. The meters read the output of the utility (before the format preview). NEUTRAL means bit-transparent.)" },
 
 //==============================================================================
 { "bass.room", "Bass Room", R"(A magnifier for the low end, up to the cutoff (20-800 Hz).
@@ -223,15 +223,39 @@ The gain is your master's integrated loudness (short-term until there's enough o
 Why: the ear judges louder as better - 1 dB louder already sounds fuller and brighter. Comparing at matched loudness is the only way to judge tone, bass weight and punch honestly. Turn it off to hear how much louder or quieter the reference really is.)" },
 
 //==============================================================================
-{ "utility.gain", "Input and output gain", R"(INPUT gain is the first thing in the chain - before the DC filter, polarity, phase and width. OUTPUT gain is the last, after unity gain. Both go from -24 to +24 dB, smoothed so moves never click; each 0 dB button resets its own knob.
+{ "utility.gain", "Input and output gain", R"(INPUT gain comes first in the chain, right after PITCH - before the DC filter, polarity, phase and width. OUTPUT gain is the last, after unity gain. Both go from -24 to +24 dB, smoothed so moves never click; each 0 dB button resets its own knob.
 
 With UNITY GAIN on, the two knobs counter-move: turn the input up 6 dB and the output turns down 6 dB (and the other way round), so they always cancel and you see it on the knobs. With UNITY GAIN off they are independent and simply add up (NET). With nothing engaged the plug-in is bit-transparent at 0 dB.)" },
 
 { "utility.unity", "Unity gain", R"(Keeps the output exactly as loud as the signal that came in, whatever the utility does - the input gain included.
 
-The gain knobs counter-move: switching it on sets the output to minus the input, and from then on turning either knob turns the other the opposite way - also under automation, with the window closed, and the host records both. Both gains ramp alike, so turning them never pumps. Everything else (width, phase, polarity, DC) is matched by loudness: the signal after the input gain and the output are both K-weighted (like LUFS), their mean square is tracked, and the difference becomes a smoothed correction (MATCH). NET = MATCH (the knobs cancel). To trim the level, switch UNITY GAIN off.
+The gain knobs counter-move: switching it on sets the output to minus the input, and from then on turning either knob turns the other the opposite way - also under automation, with the window closed, and the host records both. Both gains ramp alike, so turning them never pumps. Everything else (pitch, width, phase, polarity, DC) is matched by loudness: the input with its input gain and the output are both K-weighted (like LUFS), their mean square is tracked, and the difference becomes a smoothed correction (MATCH). NET = MATCH (the knobs cancel). To trim the level, switch UNITY GAIN off.
 
 Why: the ear prefers louder, so any change that makes things louder sounds "better". Unity gain removes that bias - you hear what width, phase or polarity really do.)" },
+
+{ "utility.pitch", "Pitch", R"(Moves everything up or down by up to 12 semitones (an octave). Tempo, length and timing stay.
+
+## Using it
+Turn the knob: PITCH switches itself on. It moves in whole semitones, the way a key changes; hold Shift for cents (hundredths of a semitone), or type a value such as -3, 0.5 or 20 ct. Double-click goes back to 0. The SCALE panel on the analyzer page shows the key you end up in.
+
+## Which algorithm?
+VOCAL is for a voice on its own. Its formants - the resonances of the mouth and throat that make a voice sound like that person - stay where they are, so there is no chipmunk and no monster.
+MELODY is for chords, keys, pads and strings: the cleanest notes.
+MODERN is for a whole beat or a finished master, everything at once.
+CLASSIC works the way the first digital pitch shifters did, with splices. Very punchy; best on basses and single notes, a little rough on chords.
+BEATS is for drum loops with 808s.
+SAMPLER repeats fixed 40 ms cycles like the hardware samplers of the 90s. Gritty on purpose.
+
+## How it works
+MODERN, MELODY, VOCAL and BEATS are phase vocoders. Short overlapping grains of the sound are taken apart into their partials, turned so that every partial runs on smoothly from the grain before, put back together and played at the new speed. A long window tells neighbouring notes apart better, a short one keeps drums tighter: MELODY uses 100 ms, MODERN 64 ms, VOCAL 43 ms, BEATS 64 ms below 254 Hz and 43 ms above. VOCAL also keeps the pulses of the vocal cords in step.
+
+What usually suffers is the attack of a drum: spread over a whole window it turns soft. So a detector looks for every hit ahead of time, and around each one the grains are lined up to play it exactly at its own moment, untouched. Whatever has to be repeated or left out comes from between the hits.
+
+## Latency
+Seeing the hits ahead takes time: while PITCH is on, the plug-in is 120 ms behind its input - always the same, whatever the knob and the algorithm say. Your DAW is told and shifts the other tracks to match, so an export is in sync to the sample; only live playing through the plug-in feels the delay. Switching PITCH on or off can make some DAWs hiccup once. With PITCH off there is no delay, and with it on and the knob at 0 the sound is the input, bit for bit.
+
+## Tips
+Small moves sound best: up to about 3 semitones is close to invisible, an octave always leaves traces. A higher pitch can raise the peaks, so check the true peak after it. Automate the knob freely; it follows the song to the beat.)" },
 
 { "utility.polarity", "Polarity", R"(Multiplies a channel by -1: every sample keeps its size and changes sign.
 
@@ -257,7 +281,7 @@ DC FILTER removes it from the input: a first-order high-pass at 4 Hz (6 dB per o
 ## The meters
 IN is the DC of what comes in, before anything. OUT is the DC of what leaves - after the filter, both gains and the offset - so the knob shows up there within a second. Each is the average of the signal through cascaded averagers (IN: two of 1.5 s, OUT: two of 0.35 s), so the music's own low end averages out and only a real offset remains.)" },
 
-{ "utility.bypass", "Utility bypass", R"(Turns every utility stage off at once (the format preview is separate). Use it to compare the utility's result with the input.)" },
+{ "utility.bypass", "Utility bypass", R"(Turns every utility stage off at once (the format preview is separate). Use it to compare the utility's result with the input. While PITCH is on its delay stays, so the two are in step.)" },
 
 { "width", "Multiband stereo width", R"(Sets the width of up to 6 bands independently.
 

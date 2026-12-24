@@ -236,6 +236,8 @@ void LoudnessPanel::paint (juce::Graphics& g)
 
         g.setFont (theme::label (9.0f));
         g.setColour (theme::faint);
-        g.drawFittedText ("BS.1770-4  //  EBU R128  //  ZERO LATENCY", footer.toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
+        const juce::String latency = proc.isPitchOn() ? "PITCH: " + juce::String (juce::roundToInt (AudioColorProcessor::pitchLatencyMs())) + " MS LATENCY"
+                                                      : juce::String ("ZERO LATENCY");
+        g.drawFittedText ("BS.1770-4  //  EBU R128  //  " + latency, footer.toNearestInt(), juce::Justification::centredLeft, 1, 0.75f);
     }
 }

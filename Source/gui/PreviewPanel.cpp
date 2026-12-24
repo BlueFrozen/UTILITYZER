@@ -65,7 +65,6 @@ PreviewPanel::PreviewPanel (AudioColorProcessor& p)
         s->setColour (juce::Slider::textBoxOutlineColourId, juce::Colours::transparentBlack);
         s->setColour (juce::Slider::textBoxBackgroundColourId, juce::Colours::transparentBlack);
         s->setMouseDragSensitivity (600);
-        s->setVelocityModeParameters (0.35, 1, 0.0, true, juce::ModifierKeys::shiftModifier); // Shift = fine
         addAndMakeVisible (s);
     }
     srcRate.setTooltip ("Target sample rate: any value from 1 Hz to 192 kHz. Drag (Shift = fine), click the number to type "

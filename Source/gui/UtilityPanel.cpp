@@ -18,6 +18,35 @@ juce::String signedText (double v, int decimals, const juce::String& unit)
     return (shown > 0.0 ? "+" : shown < 0.0 ? minus : juce::String()) + theme::num (std::abs (shown), decimals) + unit;
 }
 
+/** The algorithms as they stand on the panel, two in a row, and what each is for. */
+constexpr int pitchOrder[ml::PitchShifter::numModes] = { ml::PitchShifter::vocal, ml::PitchShifter::melody, ml::PitchShifter::modern,
+                                                         ml::PitchShifter::classic, ml::PitchShifter::beats, ml::PitchShifter::sampler };
+const char* pitchPurpose (int mode)
+{
+    switch (mode)
+    {
+        case ml::PitchShifter::vocal:   return "Voices, keeps the formants";
+        case ml::PitchShifter::melody:  return "Chords, keys, pads, strings";
+        case ml::PitchShifter::classic: return "Old-school splices, punchy";
+        case ml::PitchShifter::beats:   return "Drums and 808s, tight hits";
+        case ml::PitchShifter::sampler: return "Gritty, like old samplers";
+        default:                        return "Full beats and masters";
+    }
+}
+const char* pitchTip (int mode)
+{
+    switch (mode)
+    {
+        case ml::PitchShifter::vocal:   return "Vocal: for a voice on its own. Its formants stay where they are, so it keeps its character (no chipmunk, no monster)";
+        case ml::PitchShifter::melody:  return "Melody: for chords, keys, pads and strings. The longest analysis window, so the notes stay cleanest";
+        case ml::PitchShifter::classic: return "Classic: short pieces of the sound, joined where the waveforms fit, like the first digital pitch shifters. "
+                                               "Strong punch, best on single notes and basses";
+        case ml::PitchShifter::beats:   return "Beats: for drum loops with 808s. A short window for the drums, a long one for the low end";
+        case ml::PitchShifter::sampler: return "Sampler: fixed 40 ms cycles, the gritty stretch of the early hardware samplers - an effect, not a clean tool";
+        default:                        return "Modern: for a whole beat or a finished master, everything at once";
+    }
+}
+
 /** DC values in % of full scale with enough decimals to see small offsets. */
 juce::String dcText (double percent)
 {
@@ -25,10 +54,32 @@ juce::String dcText (double percent)
 }
 } // namespace
 
+void PitchKnob::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& details)
+{
+    if (! isEnabled() || e.mods.isAnyMouseButtonDown())
+        return;
+    // one notch of a wheel is one step. Shift turns the wheel sideways on some systems
+    const float delta = (std::abs (details.deltaX) > std::abs (details.deltaY) ? -details.deltaX : details.deltaY) * (details.isReversed ? -1.0f : 1.0f);
+    if (delta * wheel < 0.0f)
+        wheel = 0.0f; // the other way: at once
+    wheel += juce::jlimit (-1.0f, 1.0f, 4.0f * delta);
+    const int steps = (int) wheel;
+    if (steps == 0)
+        return;
+    wheel -= (float) steps;
+    const double now = getValue();
+    const double next = isFine (e.mods) ? now + 0.01 * steps
+                      : steps > 0 ? std::floor (now + 1.0e-6) + steps : std::ceil (now - 1.0e-6) + steps; // to whole semitones
+    juce::Slider::ScopedDragNotification moving (*this);
+    setValue (juce::jlimit (getMinimum(), getMaximum(), next), juce::sendNotificationSync);
+}
+
 bool UtilityPanel::isEngaged (AudioColorProcessor& p)
 {
     if (raw (p, ParamIDs::utilBypass) > 0.5f)
         return false;
+    if (raw (p, ParamIDs::pitchOn) > 0.5f && std::abs (raw (p, ParamIDs::pitch)) > 0.005f)
+        return true;
     if (raw (p, ParamIDs::invertL) > 0.5f || raw (p, ParamIDs::invertR) > 0.5f)
         return true;
     const float deg = raw (p, ParamIDs::phaseRotate);
@@ -69,6 +120,10 @@ UtilityPanel::UtilityPanel (AudioColorProcessor& p)
     help::tag (dcOffset, "utility.dc");
     help::tag (dcFilter, "utility.dc");
     help::tag (bypass, "utility.bypass");
+    help::tag (pitch, "utility.pitch");
+    help::tag (pitchOn, "utility.pitch");
+    for (auto& b : pitchModes)
+        help::tag (b, "utility.pitch");
 
     setOpaque (true);
 
@@ -109,7 +164,7 @@ UtilityPanel::UtilityPanel (AudioColorProcessor& p)
     };
     setupGain (inputGain, inputGainAtt, ParamIDs::inputGain, inputUnity, "input");
     setupGain (gain, gainAtt, ParamIDs::gain, unity, "output");
-    inputGain.setTooltip ("Input gain, -24 to +24 dB: the first thing in the chain, before the DC filter, phase and width. "
+    inputGain.setTooltip ("Input gain, -24 to +24 dB: first in the chain after the pitch, before the DC filter, phase and width. "
                           "With UNITY GAIN on the output knob turns the opposite way (double-click: 0 dB)");
     gain.setTooltip ("Output gain, -24 to +24 dB: the last gain in the chain. With UNITY GAIN on it moves opposite to "
                      "the input knob, so the two cancel (double-click: 0 dB)");
@@ -122,6 +177,50 @@ UtilityPanel::UtilityPanel (AudioColorProcessor& p)
                       "LUFS), so you judge the change, not the loudness.");
     matchAtt = std::make_unique<ButtonAtt> (proc.apvts, ParamIDs::gainMatch, match);
     addAndMakeVisible (match);
+
+    // ---- pitch: the knob, its switch and the algorithms ----
+    setupKnob (pitch, theme::good, 84);
+    pitchAtt = std::make_unique<SliderAtt> (proc.apvts, ParamIDs::pitch, pitch);
+    pitch.getProperties().set ("origin", 0.5);
+    pitch.textFromValueFunction = [] (double v) { return ml::semitonesToText (v).replaceCharacter ('-', minus[0]) + " st"; };
+    pitch.valueFromTextFunction = [this] (const juce::String& t)
+    {
+        constexpr double octave = ml::PitchShifter::maxSemitones;
+        return juce::jlimit (-octave, octave, ml::parseSemitones (t).value_or (pitch.getValue()));
+    };
+    pitch.updateText();
+    pitch.setTooltip ("Pitch, -12 to +12 semitones: the key changes, tempo and timing stay. Turning the knob switches it on. "
+                      "It goes in whole semitones; hold Shift for cents, or type (\"-3\", \"0.5\", \"20 ct\"). Double-click: 0");
+    // turning the knob is meant to be heard: it switches PITCH on (automation of the knob doesn't)
+    pitch.onDragStart = [this] { pitchHeld = true; };
+    pitch.onDragEnd = [this] { pitchHeld = false; };
+    pitch.onValueChange = [this]
+    {
+        if (pitchHeld && std::abs (pitch.getValue()) > 0.005 && raw (proc, ParamIDs::pitchOn) < 0.5f)
+            setParam (ParamIDs::pitchOn, 1.0f);
+    };
+
+    pitchOn.setClickingTogglesState (true);
+    pitchOn.setColour (juce::TextButton::buttonOnColourId, theme::good);
+    pitchOn.setTooltip ("Pitch on / off. While it is on the plug-in works 120 ms ahead of what you hear, to find every hit in time: "
+                        "your DAW is told and keeps all tracks in sync. Off: no delay");
+    pitchOnAtt = std::make_unique<ButtonAtt> (proc.apvts, ParamIDs::pitchOn, pitchOn);
+    addAndMakeVisible (pitchOn);
+
+    for (size_t i = 0; i < pitchModes.size(); ++i)
+    {
+        auto& b = pitchModes[i];
+        const int mode = pitchOrder[i];
+        b.setButtonText (juce::String (ml::PitchShifter::modeName (mode)).toUpperCase());
+        b.setRadioGroupId (2002);
+        b.setColour (juce::TextButton::buttonOnColourId, theme::good);
+        b.setTooltip (pitchTip (mode));
+        b.onClick = [this, mode] { if (pitchModeAtt) pitchModeAtt->setValueAsCompleteGesture ((float) mode); };
+        addAndMakeVisible (b);
+    }
+    pitchModeAtt = std::make_unique<juce::ParameterAttachment> (
+        *proc.apvts.getParameter (ParamIDs::pitchMode), [this] (float v) { updatePitchButtons (juce::roundToInt (v)); }, nullptr);
+    pitchModeAtt->sendInitialUpdate();
 
     // ---- phase offset: a full-circle knob, the pointer angle is the phase angle ----
     setupKnob (phase, theme::cyan, 84);
@@ -164,6 +263,7 @@ UtilityPanel::UtilityPanel (AudioColorProcessor& p)
         auto& b = targetButtons[(size_t) i];
         b.setButtonText (targetNames[i]);
         b.setRadioGroupId (2001);
+        b.getProperties().set ("noLed", true); // narrow: the lit cap says it
         b.setColour (juce::TextButton::buttonOnColourId, theme::cyan);
         b.setTooltip (targetTips[i]);
         b.onClick = [this, i] { if (targetAtt) targetAtt->setValueAsCompleteGesture ((float) i); };
@@ -218,10 +318,17 @@ UtilityPanel::UtilityPanel (AudioColorProcessor& p)
     // ---- bypass ----
     bypass.setClickingTogglesState (true);
     bypass.setColour (juce::TextButton::buttonOnColourId, theme::yellow);
-    bypass.setTooltip ("Bypass the whole utility (DC, polarity, phase, width and gain) - crossfaded, click-free");
+    bypass.setTooltip ("Bypass the whole utility (pitch, DC, polarity, phase, width and gain) - crossfaded, click-free");
     bypassAtt = std::make_unique<ButtonAtt> (proc.apvts, ParamIDs::utilBypass, bypass);
     addAndMakeVisible (bypass);
 
+    refresh();
+}
+
+void UtilityPanel::updatePitchButtons (int mode)
+{
+    for (size_t i = 0; i < pitchModes.size(); ++i)
+        pitchModes[i].setToggleState (pitchOrder[i] == mode, juce::dontSendNotification);
     refresh();
 }
 
@@ -243,17 +350,22 @@ void UtilityPanel::resized()
     auto r = bounds.reduced (14, 10);
     r.removeFromTop (26);
 
-    constexpr int capH = 20, labelH = 15, textH = 20, rowH = 24, quickH = 22, infoH = 15, dcBodyH = 84;
-    // two gain knobs side by side; the phase knob takes what is left
+    constexpr int capH = 20, labelH = 15, textH = 20, rowH = 24, smallH = 22, infoH = 15, dcBodyH = 84, noteH = 16;
+    // two gain knobs side by side; pitch and phase: the knob on the left, its buttons on the right
     const int colW = (r.getWidth() - 10) / 2;
     const int gainKnob = juce::jlimit (60, 104, colW - 18);
     constexpr int fixed = (capH + labelH + textH + 4 + rowH + 5 + rowH + infoH) // gains (without the knobs)
+                        + (rowH + 4)                                         // pitch (without the knob)
                         + (capH + rowH)                                      // polarity
-                        + (capH + textH + 6 + rowH + 5 + quickH)             // phase (without the knob)
+                        + capH                                               // phase (without the knob)
                         + (capH + dcBodyH);                                  // dc
-    const int knob = juce::jlimit (72, 150, juce::jmin (r.getHeight() - fixed - gainKnob - 3 * 8, r.getWidth() - 40));
-    const int slack = juce::jmax (0, r.getHeight() - fixed - gainKnob - knob);
-    const int gap = juce::jmin (24, slack / 3);
+    // the two bodies share what is left, above what their buttons need
+    constexpr int pitchLeast = 3 * smallH + 2 * 4 + 4 + noteH, phaseLeast = labelH + 3 * smallH + 6 + 4;
+    const int room = r.getHeight() - fixed - gainKnob - pitchLeast - phaseLeast - 4 * 10;
+    const int pitchBody = pitchLeast + juce::jlimit (0, 26, room / 2);
+    const int phaseBody = phaseLeast + juce::jlimit (0, 22, room / 2);
+    const int gap = juce::jlimit (4, 22, (r.getHeight() - fixed - gainKnob - pitchBody - phaseBody) / 4);
+    constexpr int knobW = 104, sideGap = 10;
 
     auto captionRow = [&] (juce::Rectangle<float>& caption, DeltaButton& delta)
     {
@@ -281,6 +393,28 @@ void UtilityPanel::resized()
     matchArea = r.removeFromTop (infoH).toFloat();
     r.removeFromTop (gap);
 
+    // pitch: the switch in the caption's place, the knob, the algorithms two in a row, what the chosen one is for
+    {
+        auto head = r.removeFromTop (rowH);
+        pitchOn.setBounds (head.removeFromLeft (86).withSizeKeepingCentre (86, 21));
+        pitchLine = head.toFloat();
+        r.removeFromTop (4);
+        auto body = r.removeFromTop (pitchBody);
+        pitch.setBounds (body.removeFromLeft (knobW));
+        pitchKnobArea = pitch.getBounds().toFloat().withTrimmedBottom ((float) textH);
+        body.removeFromLeft (sideGap);
+        auto grid = body.withSizeKeepingCentre (body.getWidth(), pitchLeast);
+        for (size_t row = 0; row < pitchModes.size() / 2; ++row)
+        {
+            auto line = grid.removeFromTop (smallH);
+            pitchModes[2 * row].setBounds (line.removeFromLeft (line.getWidth() / 2).withTrimmedRight (2));
+            pitchModes[2 * row + 1].setBounds (line.withTrimmedLeft (2));
+            grid.removeFromTop (4);
+        }
+        pitchNote = grid.toFloat();
+    }
+    r.removeFromTop (gap);
+
     // polarity
     captionRow (polarityCaption, deltaPolarity);
     {
@@ -292,22 +426,25 @@ void UtilityPanel::resized()
 
     // phase
     captionRow (phaseCaption, deltaPhase);
-    phase.setBounds (r.removeFromTop (knob + textH).withSizeKeepingCentre (juce::jmax (knob, 96), knob + textH));
-    phaseKnobArea = phase.getBounds().toFloat().withTrimmedBottom ((float) textH);
-    r.removeFromTop (6);
     {
-        auto targetRow = r.removeFromTop (rowH);
-        targetCaption = targetRow.removeFromLeft (64).toFloat();
+        auto body = r.removeFromTop (phaseBody);
+        phase.setBounds (body.removeFromLeft (knobW));
+        phaseKnobArea = phase.getBounds().toFloat().withTrimmedBottom ((float) textH);
+        body.removeFromLeft (sideGap);
+        body = body.withSizeKeepingCentre (body.getWidth(), phaseLeast);
+        targetCaption = body.removeFromTop (labelH).toFloat();
+        auto targetRow = body.removeFromTop (smallH);
         const int tw = targetRow.getWidth() / 3;
         for (auto& b : targetButtons)
-            b.setBounds (targetRow.removeFromLeft (tw).reduced (2, 0));
-    }
-    r.removeFromTop (5);
-    {
-        auto quickRow = r.removeFromTop (quickH);
-        const int qw = quickRow.getWidth() / 4;
-        for (auto& b : quickPhase)
-            b.setBounds (quickRow.removeFromLeft (qw).reduced (2, 0));
+            b.setBounds (targetRow.removeFromLeft (tw).reduced (1, 0));
+        body.removeFromTop (6);
+        for (size_t row = 0; row < 2; ++row)
+        {
+            auto line = body.removeFromTop (smallH);
+            quickPhase[2 * row].setBounds (line.removeFromLeft (line.getWidth() / 2).withTrimmedRight (2));
+            quickPhase[2 * row + 1].setBounds (line.withTrimmedLeft (2));
+            body.removeFromTop (4);
+        }
     }
     r.removeFromTop (gap);
 
@@ -349,8 +486,14 @@ void UtilityPanel::refresh()
     const auto d = dcPair (proc.getInputDc (0) * 100.0, proc.getInputDc (1) * 100.0, dcLevel);
     const auto dOut = dcPair (proc.getOutputDc (0) * 100.0, proc.getOutputDc (1) * 100.0, dcOutLevel);
 
-    if (m != matchText || d != dcReadout || dOut != dcOutReadout || byp != bypassed)
+    const bool pitchIsOn = raw (proc, ParamIDs::pitchOn) > 0.5f;
+    const juce::String pitchNow = pitchIsOn ? pitchPurpose (juce::roundToInt (raw (proc, ParamIDs::pitchMode)))
+                                            : "Off - turn the knob to start";
+
+    if (m != matchText || d != dcReadout || dOut != dcOutReadout || byp != bypassed || pitchNow != pitchText || pitchIsOn != pitchLit)
     {
+        pitchText = pitchNow;
+        pitchLit = pitchIsOn;
         matchText = m;
         dcReadout = d;
         dcOutReadout = dOut;
@@ -363,7 +506,7 @@ void UtilityPanel::paint (juce::Graphics& g)
 {
     background.draw (g, getLocalBounds(), [this] (juce::Graphics& bgG)
     {
-        theme::drawPanel (bgG, getLocalBounds().toFloat(), "GAIN / PHASE / DC", theme::violet);
+        theme::drawPanel (bgG, getLocalBounds().toFloat(), "GAIN / PITCH / PHASE / DC", theme::violet);
     });
 
     auto caption = [&g] (juce::Rectangle<float> r, const juce::String& t)
@@ -392,6 +535,34 @@ void UtilityPanel::paint (juce::Graphics& g)
     g.setColour (theme::dim);
     g.drawText ("APPLY TO", targetCaption, juce::Justification::centredLeft, true);
 
+    // pitch: a hairline from its switch to the delay it needs, a mark at every semitone, what the algorithm is for
+    if (! pitchLine.isEmpty())
+    {
+        const juce::String delay = juce::String (juce::roundToInt (AudioColorProcessor::pitchLatencyMs())) + " ms";
+        const auto f = theme::label (9.5f);
+        const float w = theme::textWidth (f, delay) + 2.0f;
+        g.setColour (theme::edge);
+        g.fillRect (pitchLine.getX() + 8.0f, pitchLine.getCentreY(), pitchLine.getWidth() - 8.0f - w - 6.0f, 1.0f);
+        g.setFont (f);
+        g.setColour (pitchLit ? theme::good.withAlpha (0.85f) : theme::faint);
+        g.drawText (delay, pitchLine, juce::Justification::centredRight, false);
+
+        const auto c = pitchKnobArea.getCentre();
+        const float ringR = juce::jmin (pitchKnobArea.getWidth(), pitchKnobArea.getHeight()) * 0.5f - 4.0f;
+        const auto rotary = pitch.getRotaryParameters();
+        for (int st = -12; st <= 12; ++st)
+        {
+            const float a = rotary.startAngleRadians + (rotary.endAngleRadians - rotary.startAngleRadians) * (float) (st + 12) / 24.0f;
+            const juce::Point<float> dir (std::sin (a), -std::cos (a));
+            const bool main = st == 0 || std::abs (st) == 12;
+            g.setColour (theme::good.withAlpha (main ? 0.6f : 0.28f));
+            g.drawLine (juce::Line<float> (c + dir * (ringR + 5.0f), c + dir * (ringR + (main ? 9.0f : 7.5f))), 1.0f);
+        }
+        g.setFont (theme::font (11.0f));
+        g.setColour (pitchLit ? theme::dim.brighter (0.25f) : theme::faint.brighter (0.2f));
+        g.drawFittedText (pitchText, pitchNote.toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
+    }
+
     // unity-gain readout
     g.setFont (theme::mono (12.0f));
     if (matchText.isNotEmpty())
@@ -406,22 +577,18 @@ void UtilityPanel::paint (juce::Graphics& g)
         g.drawText (bypassed ? "UTILITY BYPASSED" : "UNITY: THE GAIN KNOBS COUNTER-MOVE", matchArea, juce::Justification::centred, true);
     }
 
-    // cardinal ticks around the phase ring: 0 / 90 / 180 / 270
+    // ticks around the phase ring: 0 / 90 / 270 (the value box is where 180 would be)
     if (! phaseKnobArea.isEmpty())
     {
         const auto c = phaseKnobArea.getCentre();
         const float ringR = juce::jmin (phaseKnobArea.getWidth(), phaseKnobArea.getHeight()) * 0.5f - 4.0f;
         g.setColour (theme::cyan.withAlpha (0.55f));
-        for (int i = 0; i < 4; ++i)
+        for (int i : { 0, 1, 3 })
         {
             const float a = juce::MathConstants<float>::halfPi * (float) i;
             const juce::Point<float> dir (std::sin (a), -std::cos (a));
             g.drawLine (juce::Line<float> (c + dir * (ringR + 6.0f), c + dir * (ringR + 10.0f)), 1.4f);
         }
-        g.setFont (theme::mono (10.0f));
-        g.setColour (theme::faint);
-        g.drawText ("90", juce::Rectangle<float> (c.x + ringR + 11.0f, c.y - 7.0f, 22.0f, 14.0f), juce::Justification::centredLeft);
-        g.drawText ("270", juce::Rectangle<float> (c.x - ringR - 35.0f, c.y - 7.0f, 24.0f, 14.0f), juce::Justification::centredRight);
     }
 
     // DC meters: what comes in, and what leaves (after the filter, the gains and the offset)

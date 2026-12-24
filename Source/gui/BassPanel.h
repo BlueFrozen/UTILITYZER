@@ -3,6 +3,7 @@
 #include "AnalysisHub.h"
 #include "CoachPanel.h"
 #include "FftEngine.h"
+#include "FineSlider.h"
 #include "Theme.h"
 #include "UIState.h"
 #include "HelpTexts.h"
@@ -63,7 +64,7 @@ private:
 
     std::array<juce::TextButton, numViews> viewTabs;
     juce::TextButton listen { "LISTEN" };
-    juce::Slider cutoff;
+    FineSlider cutoff;
     juce::ComboBox slope, gearBox;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> listenAtt;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> cutoffAtt;
@@ -97,7 +98,7 @@ private:
     juce::Rectangle<float> spectrumArea, scopeArea, bodyArea, readoutArea, energyTrack, loudnessTrack;
     // spectrum resolution and release (SPECTRUM view)
     juce::ComboBox fftBox;
-    juce::Slider responseSlider;
+    FineSlider responseSlider;
     juce::Rectangle<int> specControls;
     void setFftOrder (int order);
     juce::Point<float> hover { -1.0f, -1.0f };

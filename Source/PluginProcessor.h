@@ -31,6 +31,9 @@ inline const juce::String bitsOn      { "bitsOn" };
 inline const juce::String bitDepth    { "bitDepthF" };  // 1 - 32 bits, continuous (before 1.4: "bitDepth", 8-32)
 inline const juce::String dither      { "dither" };
 inline const juce::String utilBypass  { "utilBypass" };
+inline const juce::String pitch       { "pitch" };      // semitones
+inline const juce::String pitchOn     { "pitchOn" };    // not automatable: it changes the plug-in's latency
+inline const juce::String pitchMode   { "pitchMode" };  // ml::PitchShifter::Mode
 inline const juce::String gain        { "gain" };
 inline const juce::String inputGain   { "inputGain" };
 inline const juce::String invertL     { "invertL" };
@@ -69,8 +72,14 @@ public:
 
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override {}
+    /** The transport stopped or jumped (hosts call it between two runs, never during one). */
+    void reset() override { utility.resetPitch(); }
     bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
+    using juce::AudioProcessor::processBlock; // (the double versions are left as they are: hosts are told there is none)
+    using juce::AudioProcessor::processBlockBypassed;
     void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+    /** The host's own bypass: the input as it is, but with the latency the host was told about. */
+    void processBlockBypassed (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
 
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override { return true; }
@@ -129,6 +138,9 @@ public:
     float getDeltaPeakDb() const noexcept                   { return deltaPeakDb.load(); }
     bool getAndClearDeltaLimited() noexcept                 { return deltaLimited.exchange (false); }
     float getMatchDb() const noexcept                       { return utility.getMatchDb(); }
+    /** The delay PITCH adds while it is on, in ms (the host lines the tracks up). */
+    static double pitchLatencyMs() noexcept                 { return 1000.0 * ml::PitchShifter::latencyFor (48000.0) / 48000.0; }
+    bool isPitchOn() const noexcept                         { return pPitchOn->load() > 0.5f; }
     float getInputDc (int channel) const noexcept           { return utility.getInputDc (channel); }
     float getOutputDc (int channel) const noexcept          { return utility.getOutputDc (channel); }
     const ml::KeyDetector& getKeyDetector() const noexcept { return keyDetector; }
@@ -166,6 +178,8 @@ public:
 
 private:
     void performReset();
+    /** Tells the host how far behind the input the output is: 0, or the pitch's delay while PITCH is on. */
+    void updateLatency();
     void updateBandLayout();
     void processChunk (juce::AudioBuffer<float>& buffer, int start, int n, bool mono);
     /** Written into every saved state: 1 (or absent) = saved while DITHER was on by default. */
@@ -275,6 +289,21 @@ private:
     };
     OpenGestures openGestures;
 
+    /** PITCH went on or off: the host is told about the new latency from the message thread. (Not from the
+        parameter's callback: hosts stop and start the plug-in at once, in the middle of it.) */
+    struct PitchSwitch : juce::AudioProcessorParameter::Listener, private juce::AsyncUpdater
+    {
+        explicit PitchSwitch (AudioColorProcessor& p) : owner (p) {}
+        ~PitchSwitch() override { cancelPendingUpdate(); }
+        void parameterValueChanged (int, float) override { triggerAsyncUpdate(); }
+        void parameterGestureChanged (int, bool) override {}
+
+    private:
+        void handleAsyncUpdate() override { owner.updateLatency(); }
+        AudioColorProcessor& owner;
+    };
+    PitchSwitch pitchSwitch { *this };
+
     ml::SampleRing ring;
     ml::LoudnessMeter loudness;
     ml::TruePeakMeter truePeak;
@@ -285,6 +314,7 @@ private:
     ml::BassImpactMeter bassImpact;
     ml::UtilityChain utility;
     ml::UtilityChain::Settings readUtilitySettings() const noexcept;
+    ml::PitchShifter::Settings readPitchSettings() const noexcept;
     ml::ButterworthLowpass<2> bassListenFilter;
     ml::SampleRatePreview srcPreview;
     ml::BitDepthPreview bitPreview;
@@ -351,6 +381,9 @@ private:
     std::atomic<float>* pBitDepth = nullptr;
     std::atomic<float>* pDither = nullptr;
     std::atomic<float>* pUtilBypass = nullptr;
+    std::atomic<float>* pPitch = nullptr;
+    std::atomic<float>* pPitchOn = nullptr;
+    std::atomic<float>* pPitchMode = nullptr;
     std::atomic<float>* pGain = nullptr;
     std::atomic<float>* pInputGain = nullptr;
     std::atomic<float>* pInvertL = nullptr;

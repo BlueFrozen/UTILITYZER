@@ -19,6 +19,9 @@ void ChainPanel::refresh()
     const bool bypass = raw (ParamIDs::utilBypass) > 0.5f;
     if (! bypass)
     {
+        const float semitones = raw (ParamIDs::pitch);
+        if (raw (ParamIDs::pitchOn) > 0.5f && std::abs (semitones) > 0.005f)
+            parts.add ("PITCH " + ml::semitonesToText (semitones));
         const float inDb = raw (ParamIDs::inputGain);
         if (std::abs (inDb) > 0.05f)
             parts.add ("IN " + juce::String ((inDb > 0.0f ? "+" : "")) + juce::String (inDb, 1));

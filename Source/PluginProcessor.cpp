@@ -32,6 +32,23 @@ juce::NormalisableRange<float> gainRange()
     return r;
 }
 
+/** The pitch knob: -12 to +12 semitones in cents, whole semitones exactly whole (see gainRange). */
+juce::NormalisableRange<float> pitchRange()
+{
+    constexpr float octave = ml::PitchShifter::maxSemitones;
+    juce::NormalisableRange<float> r (
+        -octave, octave,
+        [] (float start, float end, float t) { return start + (end - start) * t; },
+        [] (float start, float end, float v) { return (v - start) / (end - start); },
+        [] (float start, float end, float v)
+        {
+            const float cents = std::round (juce::jlimit (start, end, v) * 100.0f);
+            return cents == 0.0f ? 0.0f : cents / 100.0f; // (never -0)
+        });
+    r.interval = 0.01f;
+    return r;
+}
+
 juce::String hzToText (float v, int)
 {
     return v >= 1000.0f ? juce::String (v / 1000.0f, 2) + " kHz" : juce::String (juce::roundToInt (v)) + " Hz";
@@ -78,6 +95,9 @@ AudioColorProcessor::AudioColorProcessor()
     pBitDepth   = apvts.getRawParameterValue (ParamIDs::bitDepth);
     pDither     = apvts.getRawParameterValue (ParamIDs::dither);
     pUtilBypass = apvts.getRawParameterValue (ParamIDs::utilBypass);
+    pPitch      = apvts.getRawParameterValue (ParamIDs::pitch);
+    pPitchOn    = apvts.getRawParameterValue (ParamIDs::pitchOn);
+    pPitchMode  = apvts.getRawParameterValue (ParamIDs::pitchMode);
     pGain       = apvts.getRawParameterValue (ParamIDs::gain);
     pInputGain  = apvts.getRawParameterValue (ParamIDs::inputGain);
     pInvertL    = apvts.getRawParameterValue (ParamIDs::invertL);
@@ -114,6 +134,7 @@ AudioColorProcessor::AudioColorProcessor()
         prm->addListener (&gainLink);
     for (auto* prm : getParameters())
         prm->addListener (&openGestures);
+    apvts.getParameter (ParamIDs::pitchOn)->addListener (&pitchSwitch);
 
     ui::ensureDefaults (uiState);
 }
@@ -124,6 +145,7 @@ AudioColorProcessor::~AudioColorProcessor()
         prm->removeListener (&gainLink);
     for (auto* prm : getParameters())
         prm->removeListener (&openGestures);
+    apvts.getParameter (ParamIDs::pitchOn)->removeListener (&pitchSwitch);
 }
 
 namespace
@@ -330,6 +352,19 @@ juce::AudioProcessorValueTreeState::ParameterLayout AudioColorProcessor::createL
 
     // ---- Utility ----
     layout.add (std::make_unique<AudioParameterBool> (ParameterID { ParamIDs::utilBypass, 1 }, "Utility Bypass", false));
+    layout.add (std::make_unique<AudioParameterFloat> (ParameterID { ParamIDs::pitch, 1 }, "Pitch", pitchRange(), 0.0f,
+                                                       AudioParameterFloatAttributes().withLabel ("st")
+                                                           .withStringFromValueFunction ([] (float v, int) { return ml::semitonesToText (v); })
+                                                           .withValueFromStringFunction ([] (const String& t) { return (float) ml::parseSemitones (t).value_or (0.0); })));
+    // (switching it changes the latency, and the host stops and starts the plug-in for that: nothing to automate)
+    layout.add (std::make_unique<AudioParameterBool> (ParameterID { ParamIDs::pitchOn, 1 }, "Pitch On", false,
+                                                      AudioParameterBoolAttributes().withAutomatable (false)));
+    {
+        StringArray modes;
+        for (int i = 0; i < ml::PitchShifter::numModes; ++i)
+            modes.add (ml::PitchShifter::modeName (i));
+        layout.add (std::make_unique<AudioParameterChoice> (ParameterID { ParamIDs::pitchMode, 1 }, "Pitch Algorithm", modes, (int) ml::PitchShifter::modern));
+    }
     layout.add (std::make_unique<AudioParameterFloat> (ParameterID { ParamIDs::gain, 1 }, "Gain", gainRange(), 0.0f,
                                                        AudioParameterFloatAttributes().withLabel ("dB").withValueFromStringFunction (textToNumber (0.0f))));
     layout.add (std::make_unique<AudioParameterFloat> (ParameterID { ParamIDs::inputGain, 2 }, "Input Gain", gainRange(), 0.0f,
@@ -425,7 +460,8 @@ void AudioColorProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     wetBuffer.setSize (2, maxBlockSize, false, true, true);
     dryBuffer.setSize (2, maxBlockSize, false, true, true);
 
-    utility.prepare (sampleRate, maxBlockSize);
+    utility.prepare (sampleRate, maxBlockSize, pPitchOn->load() > 0.5f);
+    updateLatency();
     bitPreview.prepare (sampleRate);
     deltaBuffer.setSize (2, maxBlockSize, false, true, true);
     srcRefBuffer.setSize (2, maxBlockSize, false, true, true);
@@ -475,6 +511,12 @@ void AudioColorProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 
     updateBandLayout();
     resetGeneration.fetch_add (1);
+}
+
+void AudioColorProcessor::updateLatency()
+{
+    const double rate = getSampleRate() > 0.0 ? getSampleRate() : analysisRate.load();
+    setLatencySamples (pPitchOn->load() > 0.5f ? ml::PitchShifter::latencyFor (rate) : 0);
 }
 
 void AudioColorProcessor::updateBandLayout()
@@ -658,6 +700,8 @@ void AudioColorProcessor::processChunk (juce::AudioBuffer<float>& buffer, int st
         float* rr = refBuffer.getWritePointer (1);
         auto host = hostInfo;
         host.timeInSamples += start;
+        if (pPitchOn->load() > 0.5f) // what leaves the plug-in now is that far behind the host's clock
+            host.timeInSamples -= ml::PitchShifter::latencyFor (getSampleRate());
         refPlayer.render (rl, rr, n, host, wantB && ! abWasB);
 
         const float gainTarget = juce::Decibels::decibelsToGain (abGainDb.load());
@@ -893,10 +937,33 @@ void AudioColorProcessor::processDeltaOutput (float* L, float* R, int n, bool mo
         deltaPlaying = 0;
 }
 
+void AudioColorProcessor::processBlockBypassed (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
+{
+    juce::ScopedNoDenormals noDenormals;
+    const int total = buffer.getNumSamples();
+    const int numIn = getTotalNumInputChannels();
+    for (int ch = numIn; ch < getTotalNumOutputChannels(); ++ch)
+        buffer.clear (ch, 0, total);
+    if (total == 0 || buffer.getNumChannels() == 0)
+        return;
+    const bool mono = numIn < 2 || buffer.getNumChannels() < 2;
+    utility.processBypassed (buffer.getWritePointer (0), mono ? nullptr : buffer.getWritePointer (1), total, readPitchSettings());
+}
+
+ml::PitchShifter::Settings AudioColorProcessor::readPitchSettings() const noexcept
+{
+    ml::PitchShifter::Settings s;
+    s.on = pPitchOn->load() > 0.5f;
+    s.semitones = pPitch->load();
+    s.mode = (int) pPitchMode->load();
+    return s;
+}
+
 ml::UtilityChain::Settings AudioColorProcessor::readUtilitySettings() const noexcept
 {
     ml::UtilityChain::Settings s;
     s.bypass = pUtilBypass->load() > 0.5f;
+    s.pitch = readPitchSettings();
     s.inputGainDb = pInputGain->load();
     // UNITY GAIN: the output is minus the input, exactly and at once (the knob follows on the message thread)
     s.gainDb = pGainMatch->load() > 0.5f ? -s.inputGainDb : pGain->load();

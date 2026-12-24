@@ -4,6 +4,7 @@
 #include "Biquad.h"
 #include "BandSplitter.h"
 #include "LoudnessMeter.h"
+#include "PitchShifter.h"
 #include <array>
 
 namespace ml
@@ -68,13 +69,14 @@ private:
 
 //==============================================================================
 /** The utility chain, in order:
-      input gain -> DC filter -> polarity -> phase offset -> multiband width -> loudness match
+      pitch -> input gain -> DC filter -> polarity -> phase offset -> multiband width -> loudness match
       -> output gain -> DC offset (output).
     With the loudness match (unity gain) on, the loudness change of the processing is matched (the
     processor also links the gain knobs then: output = minus input, so the gains cancel).
-    Every stage is zero-latency and crossfades on/off, and with everything neutral the output is
-    bit-identical to the input. Any one stage can also report its delta (what it changes:
-    stage output minus stage input) for delta listening / analysis. */
+    Every stage but the pitch is zero-latency, all of them crossfade on/off, and with everything neutral
+    the output is bit-identical to the input. (PITCH delays the signal while it is on, by the same 120 ms
+    whatever its knob says; see PitchShifter.) Any stage but the pitch can also report its delta (what it
+    changes: stage output minus stage input) for delta listening / analysis. */
 class UtilityChain
 {
 public:
@@ -83,8 +85,9 @@ public:
 
     struct Settings
     {
-        bool bypass = false;
-        float inputGainDb = 0.0f; // before everything
+        bool bypass = false;      // everything neutral (the pitch's delay stays, or the timing would jump)
+        PitchShifter::Settings pitch;
+        float inputGainDb = 0.0f; // before everything but the pitch
         float gainDb = 0.0f;      // output gain, after the loudness match
         bool gainMatch = false;   // match the loudness change of the processing (unity gain)
         bool invertL = false, invertR = false;
@@ -98,10 +101,13 @@ public:
         int deltaStage = stageNone;
     };
 
-    void prepare (double fs, int maxBlock)
+    /** pitchOn: PITCH is on from the first sample. */
+    void prepare (double fs, int maxBlock, bool pitchOn = false)
     {
         sampleRate = fs;
         blockCapacity = juce::jmax (1, maxBlock);
+        shifter.prepare (fs, pitchOn);
+        unshifted.setSize (2, blockCapacity, false, true, true);
         hilbert.prepare (fs);
         splitter.prepare (fs, blockCapacity);
         for (auto* v : { &signL, &signR, &rotateMix, &widthMix, &dcMix, &dcOffset })
@@ -208,8 +214,15 @@ public:
         dcOffset.setTargetValue (neutralAll ? 0.0f : juce::jlimit (-1.0f, 1.0f, s.dcOffset));
         const bool matching = ! neutralAll && s.gainMatch;
 
-        // ---- input statistics: DC per channel (of what comes in, before the input gain) ----
+        // ---- input statistics: DC per channel (of what comes in, before everything) ----
         measureInputDc (left, right, n);
+
+        // ---- pitch (it also gives the input as it was, in step with its output) ----
+        auto pitch = s.pitch;
+        pitch.bypass = pitch.bypass || neutralAll;
+        float* originalL = matching ? unshifted.getWritePointer (0) : nullptr;
+        float* originalR = matching && stereo ? unshifted.getWritePointer (1) : nullptr;
+        shifter.process (left, right, n, pitch, originalL, originalR);
 
         // ---- input gain (the trace keeps every sample's gain for the gain-stage delta) ----
         const bool inGainActive = inGain.isSmoothing() || inGain.getTargetValue() != 1.0f;
@@ -229,7 +242,16 @@ public:
         }
 
         // ---- K-weighted power after the input gain: the reference the processing is matched to ----
-        measureInputPower (left, right, n, matching);
+        // (without the pitch: how loud a sound is depends on its pitch, too)
+        if (matching)
+        {
+            if (inGainActive)
+            {
+                juce::FloatVectorOperations::multiply (originalL, inGainTrace.data(), n);
+                if (stereo) juce::FloatVectorOperations::multiply (originalR, inGainTrace.data(), n);
+            }
+            measureInputPower (originalL, originalR, n);
+        }
 
         // ---- 0) DC filter (the filter always runs, so switching it on is seamless) ----
         beginDelta (stageDc);
@@ -366,6 +388,18 @@ public:
         measureOutputDc (left, right, n);
     }
 
+    /** The host bypasses the plug-in: the input as it is - delayed, while PITCH is on, by what the host
+        was told - and everything else rests. In place, any n; right == nullptr for mono. */
+    void processBypassed (float* left, float* right, int n, PitchShifter::Settings pitch) noexcept
+    {
+        pitch.bypass = true;
+        shifter.process (left, right, n, pitch);
+    }
+
+    /** The transport stops or jumps: what is still in the pitch's delay belongs to the past. */
+    void resetPitch() noexcept { shifter.reset(); }
+
+    const PitchShifter& getPitchShifter() const noexcept { return shifter; }
     const BandSplitter& getSplitter() const noexcept { return splitter; }
 
     /** Current loudness-match correction (dB), and the input's DC offset per channel (full scale). */
@@ -416,10 +450,8 @@ private:
         dcOutMeasured[1].store ((float) (stereo ? dcOutMean2[1] : dcOutMean2[0]));
     }
 
-    void measureInputPower (const float* left, const float* right, int n, bool matching) noexcept
+    void measureInputPower (const float* left, const float* right, int n) noexcept
     {
-        if (! matching)
-            return;
         const bool stereo = right != nullptr;
         for (int i = 0; i < n; ++i)
         {
@@ -578,6 +610,8 @@ private:
 
     double sampleRate = 48000.0;
     int blockCapacity = 1;
+    PitchShifter shifter;
+    juce::AudioBuffer<float> unshifted; // the input in step with the shifter's output (for the loudness match)
     int rotateHoldSamples = 12000, rotateZeroSamples = 12000;
     BiquadCoeffs subCoeffs;
     std::array<BiquadState, 2> subState {};

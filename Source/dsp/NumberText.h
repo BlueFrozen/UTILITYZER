@@ -84,4 +84,23 @@ inline double parseHz (const juce::String& text, double fallback)
         return fallback;
     return std::abs (*v) * (rest.startsWithIgnoreCase ("k") ? 1000.0 : 1.0);
 }
+
+/** A typed interval in semitones: "3", "-5 st", "2,5", "50 ct" or "-30 cents" (hundredths), "1 oct".
+    Returns nothing when the text holds no number. */
+inline std::optional<double> parseSemitones (const juce::String& text)
+{
+    juce::String rest;
+    const auto v = parseNumber (text, false, &rest);
+    if (! v.has_value())
+        return std::nullopt;
+    return *v * (rest.startsWithIgnoreCase ("c") ? 0.01 : rest.startsWithIgnoreCase ("o") ? 12.0 : 1.0);
+}
+
+/** "+3", "0", "-2.50": whole semitones without decimals, anything else to the cent. */
+inline juce::String semitonesToText (double semitones)
+{
+    const int cents = juce::roundToInt (100.0 * semitones);
+    const juce::String number = cents % 100 == 0 ? juce::String (std::abs (cents) / 100) : juce::String (std::abs (cents) / 100.0, 2);
+    return (cents > 0 ? "+" : cents < 0 ? "-" : "") + number;
+}
 } // namespace ml

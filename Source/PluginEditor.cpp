@@ -17,7 +17,7 @@ AudioColorView::AudioColorView (AudioColorProcessor& p)
     // ---- pages ----
     const char* pageNames[2] = { "ANALYZER", "UTILITY" };
     const char* pageTips[2] = { "Loudness, spectrum, oscilloscope, bass room and feedback",
-                                "Gain, polarity, phase offset, DC, multiband stereo width, format preview with dither, "
+                                "Gain, pitch, polarity, phase offset, DC, multiband stereo width, format preview with dither, "
                                 "and delta listening" };
     for (int i = 0; i < 2; ++i)
     {
@@ -211,17 +211,6 @@ AudioColorView::AudioColorView (AudioColorProcessor& p)
     help::tag (systemPanel, "system");
     addChildComponent (helpWindow);
     addChildComponent (helpBubble); // on top of everything
-
-    // heavier knobs everywhere: more mouse travel per turn, and Shift for fine moves
-    std::function<void (juce::Component&)> weigh = [&weigh] (juce::Component& c)
-    {
-        if (auto* sl = dynamic_cast<juce::Slider*> (&c))
-            if (sl->isRotary())
-                sl->setVelocityModeParameters (0.22, 1, 0.0, true, juce::ModifierKeys::shiftModifier);
-        for (auto* child : c.getChildren())
-            weigh (*child);
-    };
-    weigh (*this);
 
     currentPage = -1;
     setSize (designWidth, designHeight); // logical size; the editor scales the view to the window
@@ -459,15 +448,13 @@ void AudioColorView::paint (juce::Graphics& g)
         }
 }
 
-juce::ColourGradient AudioColorView::rainbow (float x0, float x1, bool bright)
+juce::ColourGradient AudioColorView::rainbow (float x0, float x1)
 {
     // the full spectrum: red, orange, yellow, green, cyan, blue, violet, magenta
-    // (bright: lighter, more luminous colours for thin outlines)
-    const float sat = bright ? 0.68f : 0.9f;
-    juce::ColourGradient gr (juce::Colour::fromHSV (0.0f, sat + 0.02f, 1.0f, 1.0f), x0, 0.0f,
-                             juce::Colour::fromHSV (0.86f, sat - 0.05f, 1.0f, 1.0f), x1, 0.0f, false);
+    juce::ColourGradient gr (juce::Colour::fromHSV (0.0f, 0.92f, 1.0f, 1.0f), x0, 0.0f,
+                             juce::Colour::fromHSV (0.86f, 0.85f, 1.0f, 1.0f), x1, 0.0f, false);
     for (int i = 1; i < 12; ++i)
-        gr.addColour (i / 12.0, juce::Colour::fromHSV (0.86f * (float) i / 12.0f, sat, 1.0f, 1.0f));
+        gr.addColour (i / 12.0, juce::Colour::fromHSV (0.86f * (float) i / 12.0f, 0.9f, 1.0f, 1.0f));
     return gr;
 }
 
@@ -503,61 +490,60 @@ void AudioColorView::paintChassis (juce::Graphics& g)
             g.drawLine (x, h.getBottom(), x - h.getHeight(), h.getY(), 1.0f);
     }
 
-    // neon underline with a notch under the logo
     const auto logo = logoArea.toFloat();
     g.setColour (theme::edge);
     g.fillRect (h.getX(), h.getBottom() - 1.0f, h.getWidth(), 1.0f);
-    juce::Path notch;
-    notch.startNewSubPath (h.getX(), h.getBottom() - 1.0f);
-    notch.lineTo (logo.getRight() - 46.0f, h.getBottom() - 1.0f);
-    notch.lineTo (logo.getRight() - 38.0f, h.getBottom() - 7.0f);
-    notch.lineTo (logo.getRight() - 6.0f, h.getBottom() - 7.0f);
-    g.setGradientFill (rainbow (h.getX(), logo.getRight()));
-    g.strokePath (notch, juce::PathStrokeType (1.6f));
 
-    // ---- logo: AUDIOCOLOR over UTILITYZER - white letters, outlined in a bright rainbow ----
-    const auto area = logo.withTrimmedLeft (4.0f).withTrimmedBottom (6.0f).withTrimmedTop (3.0f);
-    const juce::String name ("AUDIOCOLOR"), sub ("UTILITYZER");
-    const auto nameFont = theme::label (logoFontSize);
-    const float nameW = theme::textWidth (nameFont, name);
-    const auto top = area.withHeight (area.getHeight() * 0.62f);
-    const auto bottom = area.withTop (top.getBottom() - 1.0f);
-    const auto outline = rainbow (top.getX() - 2.0f, top.getX() + nameW + 2.0f, true);
-
-    auto glyphs = [] (const juce::Font& f, const juce::String& text, juce::Rectangle<float> box)
+    // ---- logo: AUDIOCOLOR over UTILITYZER, and the bar under them - solid white, each with a thin rainbow line around it ----
+    // line first, then the white shape on top: the line is only ever outside, and the white stays white
+    const auto rounded = [] (float width) { return juce::PathStrokeType (width, juce::PathStrokeType::curved, juce::PathStrokeType::rounded); };
+    auto edged = [&g, &rounded] (const juce::Path& shape, const juce::ColourGradient& colours, float weight, float line, float shadowDy)
+    {
+        // weight: how much bolder than its path the shape gets on every side (thin letters are all edge otherwise)
+        g.setColour (juce::Colours::black.withAlpha (0.7f));
+        g.strokePath (shape, rounded (2.0f * (weight + line) + 1.0f), juce::AffineTransform::translation (0.0f, shadowDy));
+        g.setGradientFill (colours);
+        g.strokePath (shape, rounded (2.0f * (weight + line)));
+        g.setColour (juce::Colours::white);
+        g.fillPath (shape);
+        if (weight > 0.0f)
+            g.strokePath (shape, rounded (2.0f * weight));
+    };
+    auto glyphs = [] (const juce::Font& f, const juce::String& text, float x, float baseline)
     {
         juce::GlyphArrangement ga;
-        ga.addLineOfText (f, text, box.getX(), box.getCentreY() - f.getHeight() * 0.5f + f.getAscent());
+        ga.addLineOfText (f, text, x, baseline);
         juce::Path p;
         ga.createPath (p);
         return p;
     };
-    // stroke first, then the white letters on top: only the outer half of the stroke shows
-    // (stroke = the visible outline width outside the letter)
-    auto outlined = [&g, &outline] (const juce::Path& p, float stroke, float glow, float shadowDy)
-    {
-        const auto round = [] (float w) { return juce::PathStrokeType (w, juce::PathStrokeType::curved, juce::PathStrokeType::rounded); };
-        g.setColour (juce::Colours::black.withAlpha (0.75f));
-        g.fillPath (p, juce::AffineTransform::translation (0.0f, shadowDy));
-        g.strokePath (p, round (stroke * 2.0f), juce::AffineTransform::translation (0.0f, shadowDy));
-        if (glow > 0.0f)
-        {
-            g.setGradientFill (theme::withAlpha (outline, glow)); // soft neon glow
-            g.strokePath (p, round (stroke * 4.5f));
-        }
-        g.setGradientFill (outline);
-        g.strokePath (p, round (stroke * 2.0f));
-        g.setColour (juce::Colour (0xfffafbff));
-        g.fillPath (p);
-    };
-    outlined (glyphs (nameFont, name, top), juce::jmax (0.8f, logoFontSize * 0.042f), 0.16f, 1.5f);
+    const juce::String name ("AUDIOCOLOR"), sub ("UTILITYZER");
+    const float left = logo.getX() + 5.0f, fontSize = logoFontSize;
+    const auto nameFont = theme::label (fontSize).withExtraKerningFactor (0.13f);
+    const auto namePath = glyphs (nameFont, name, left, h.getY() + fontSize * 0.98f);
+    const auto nameBox = namePath.getBounds();
+    const auto outline = rainbow (nameBox.getX(), nameBox.getRight());
+    edged (namePath, outline, fontSize * 0.012f, fontSize * 0.036f, 1.2f);
 
     // UTILITYZER, letter-spaced to the width of AUDIOCOLOR
-    auto subFont = theme::label (logoFontSize * 0.5f);
-    const float plain = theme::textWidth (subFont.withExtraKerningFactor (0.0f), sub);
-    const float kerning = juce::jlimit (0.0f, 1.5f, (nameW - plain) / (subFont.getHeight() * (float) sub.length()));
-    subFont = subFont.withExtraKerningFactor (kerning);
-    outlined (glyphs (subFont, sub, bottom), juce::jmax (0.45f, logoFontSize * 0.022f), 0.0f, 1.0f);
+    const auto plainFont = theme::label (fontSize * 0.52f).withExtraKerningFactor (0.0f);
+    const auto plainWidth = glyphs (plainFont, sub, 0.0f, 0.0f).getBounds().getWidth();
+    const float kerning = juce::jlimit (0.0f, 1.5f, (nameBox.getWidth() - plainWidth) / (plainFont.getHeight() * (float) (sub.length() - 1)));
+    auto subPath = glyphs (plainFont.withExtraKerningFactor (kerning), sub, left, h.getY() + fontSize * 1.62f);
+    subPath.applyTransform (juce::AffineTransform::translation (nameBox.getX() - subPath.getBounds().getX(), 0.0f));
+    edged (subPath, outline, fontSize * 0.014f, fontSize * 0.03f, 1.0f);
+
+    // the bar: from the window's edge, up a step under the page tabs
+    {
+        const float low = h.getBottom() - 3.0f, high = low - 5.5f, right = logo.getRight() - 6.0f;
+        juce::Path middle, bar;
+        middle.startNewSubPath (h.getX() - 8.0f, low);
+        middle.lineTo (right - 40.0f, low);
+        middle.lineTo (right - 32.0f, high);
+        middle.lineTo (right, high);
+        juce::PathStrokeType (2.0f, juce::PathStrokeType::mitered, juce::PathStrokeType::butt).createStrokedPath (bar, middle);
+        edged (bar, rainbow (h.getX(), right), 0.0f, 1.0f, 0.8f);
+    }
 }
 
 void AudioColorView::paintOverChildren (juce::Graphics& g)
@@ -656,7 +642,7 @@ void AudioColorView::resized()
 
 void AudioColorView::layoutUtility (juce::Rectangle<int> r)
 {
-    const int leftW = juce::jlimit (262, 330, (int) (r.getWidth() * 0.21));
+    const int leftW = juce::jlimit (262, 330, (int) (r.getWidth() * 0.22));
     const int rightW = juce::jlimit (280, 380, (int) (r.getWidth() * 0.25));
 
     utilityPanel.setBounds (r.removeFromLeft (leftW));

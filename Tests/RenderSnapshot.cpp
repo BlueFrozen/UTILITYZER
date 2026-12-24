@@ -84,9 +84,9 @@ const char* verdict (bool ok)
     return ok ? "PASS" : "FAIL";
 }
 
-void writePng (juce::Component& c, const juce::File& f)
+void writePng (juce::Component& c, const juce::File& f, float scale = 1.0f)
 {
-    const auto img = c.createComponentSnapshot (c.getLocalBounds(), true, 1.0f);
+    const auto img = c.createComponentSnapshot (c.getLocalBounds(), true, scale);
     f.deleteFile();
     juce::FileOutputStream out (f);
     juce::PNGImageFormat png;
@@ -126,6 +126,20 @@ public:
             quit();
             return;
         }
+        if (commandLine.contains ("--look")) // --look <page: 0 analyzer, 1 utility> <scale> <file.png>: the window as it opens, sharp at any size
+        {
+            const auto args = juce::StringArray::fromTokens (commandLine.fromFirstOccurrenceOf ("--look", false, false).trim(), true);
+            AudioColorProcessor p;
+            p.prepareToPlay (48000.0, 512);
+            p.uiState.setProperty (ui::page, args[0].getIntValue(), nullptr);
+            std::unique_ptr<juce::AudioProcessorEditor> editor (p.createEditor());
+            editor->setSize (1360, 840);
+            writePng (*editor, juce::File::getCurrentWorkingDirectory().getChildFile (args[2].unquoted()), juce::jlimit (0.5f, 4.0f, args[1].getFloatValue()));
+            editor.reset();
+            quit();
+            return;
+        }
+
         if (commandLine.contains ("--genre-browser"))
         {
             const auto dir = juce::File (commandLine.fromFirstOccurrenceOf ("--genre-browser", false, false).trim().unquoted());
@@ -618,7 +632,7 @@ public:
         run (3.0);
         writePng (*editor, outDir.getChildFile ("audiocolor_preview_ms.png"));
 
-        // Utility page: mono bass, wider top end, UNITY GAIN with the knobs counter-moved (+1.5 / -1.5 dB:
+        // Utility page: three semitones down, mono bass, wider top end, UNITY GAIN with the knobs counter-moved (+1.5 / -1.5 dB:
         // set both here - the link itself moves the other knob on the message thread, which this offline
         // render doesn't run); preview still on (moved here)
         proc.uiState.setProperty (ui::page, 1, nullptr);
@@ -629,6 +643,8 @@ public:
         setParam (proc, ParamIDs::inputGain, 1.5f);
         setParam (proc, ParamIDs::gain, -1.5f);
         setParam (proc, ParamIDs::dcFilter, 1.0f);
+        setParam (proc, ParamIDs::pitch, -3.0f);
+        setParam (proc, ParamIDs::pitchOn, 1.0f);
         run (3.0);
         writePng (*editor, outDir.getChildFile ("audiocolor_utility.png"));
 
@@ -643,6 +659,8 @@ public:
         run (1.0);
         writePng (*editor, outDir.getChildFile ("audiocolor_utility_small.png"));
         editor->setSize (1360, 840);
+        setParam (proc, ParamIDs::pitch, 0.0f);
+        setParam (proc, ParamIDs::pitchOn, 0.0f);
 
         // Delta: hear / see the dither of a 16-bit export at +48 dB. Flat TPDF is held as a ghost,
         // then Weighted noise shaping is compared against it (plus its theoretical curve)
@@ -1186,6 +1204,175 @@ public:
                               "SPECTRUM", [] { return std::vector<juce::Rectangle<int>>(); });
                 else
                     expect (false, "spectrum found");
+            }
+
+            // ---- the pitch: turned with the mouse, the wheel and a trackpad ----
+            {
+                auto raw = [&proc] (const juce::String& id) { return proc.apvts.getRawParameterValue (id)->load(); };
+                auto set = [&proc] (const juce::String& id, float v)
+                {
+                    if (auto* p = proc.apvts.getParameter (id))
+                        p->setValueNotifyingHost (p->convertTo0to1 (v));
+                };
+                set (ParamIDs::pitch, 0.0f);
+                set (ParamIDs::pitchOn, 0.0f);
+                set (ParamIDs::pitchMode, (float) ml::PitchShifter::modern);
+                proc.uiState.setProperty (ui::page, 1, nullptr);
+                pump (300);
+                PitchKnob* knob = nullptr;
+                juce::Button* vocal = nullptr;
+                std::function<void (juce::Component&)> search = [&] (juce::Component& c)
+                {
+                    if (auto* k = dynamic_cast<PitchKnob*> (&c); k != nullptr && c.isShowing())
+                        knob = k;
+                    if (auto* b = dynamic_cast<juce::Button*> (&c); b != nullptr && c.isShowing() && b->getButtonText() == "VOCAL")
+                        vocal = b;
+                    for (auto* child : c.getChildren())
+                        search (*child);
+                };
+                search (view);
+                expect (knob != nullptr && vocal != nullptr, "pitch: the knob and its algorithms are on the Utility page");
+                if (knob != nullptr && vocal != nullptr)
+                {
+                    set (ParamIDs::pitch, 2.0f); // what automation does
+                    pump (50);
+                    expect (raw (ParamIDs::pitchOn) < 0.5f, "pitch: automation of the knob doesn't switch it on");
+                    set (ParamIDs::pitch, 0.0f);
+                    pump (50);
+
+                    const auto at = knob->localPointToGlobal (juce::Point<int> (knob->getWidth() / 2, (knob->getHeight() - 20) / 2));
+                    auto drag = [&] (int up, int modifiers)
+                    {
+                        moveTo (at);
+                        pump (30);
+                        const juce::ModifierKeys held (juce::ModifierKeys::leftButtonModifier | modifiers);
+                        juce::ModifierKeys::currentModifiers = held;
+                        mouseEvent (at, held);
+                        pump (20);
+                        for (int i = 1; i <= 20; ++i)
+                        {
+                            juce::ModifierKeys::currentModifiers = held;
+                            mouseEvent (at.translated (0, -up * i / 20), held);
+                            pump (12);
+                        }
+                        mouseEvent (at.translated (0, -up), juce::ModifierKeys (modifiers));
+                        juce::ModifierKeys::currentModifiers = juce::ModifierKeys();
+                        pump (50);
+                    };
+                    drag (120, 0);
+                    const float dragged = raw (ParamIDs::pitch);
+                    std::printf ("      dragged up by 120 px: %+.2f st, switch %s, latency %d\n", (double) dragged, raw (ParamIDs::pitchOn) > 0.5f ? "on" : "off",
+                                 proc.getLatencySamples());
+                    expect (dragged >= 1.0f && dragged == std::round (dragged), "pitch: a drag goes in whole semitones");
+                    expect (raw (ParamIDs::pitchOn) > 0.5f && proc.getLatencySamples() > 0, "pitch: turning the knob switches it on, and the host knows the delay");
+
+                    auto wheel = [&] (float delta, int modifiers)
+                    {
+                        juce::ModifierKeys::currentModifiers = juce::ModifierKeys (modifiers);
+                        juce::MouseWheelDetails d;
+                        d.deltaX = 0.0f;
+                        d.deltaY = delta;
+                        d.isReversed = d.isInertial = false;
+                        d.isSmooth = std::abs (delta) < 0.1f;
+                        if (auto* peer = editor->getPeer())
+                            peer->handleMouseWheel (juce::MouseInputSource::InputSourceType::mouse, peer->globalToLocal (at.toFloat()), juce::Time::currentTimeMillis(), d);
+                        juce::ModifierKeys::currentModifiers = juce::ModifierKeys();
+                        pump (15);
+                    };
+                    set (ParamIDs::pitch, 3.0f);
+                    moveTo (at);
+                    pump (50);
+                    wheel (0.25f, 0);
+                    const float up = raw (ParamIDs::pitch);
+                    for (int i = 0; i < 10; ++i)
+                        wheel (-0.02f, 0); // a trackpad: 0.8 of a notch
+                    const float still = raw (ParamIDs::pitch);
+                    for (int i = 0; i < 3; ++i)
+                        wheel (-0.02f, 0);
+                    const float down = raw (ParamIDs::pitch);
+                    wheel (0.25f, juce::ModifierKeys::shiftModifier);
+                    const float cent = raw (ParamIDs::pitch);
+                    wheel (0.25f, 0);
+                    const float whole = raw (ParamIDs::pitch);
+                    std::printf ("      wheel: 3 -> %.2f, trackpad %.2f then %.2f, with Shift %.2f, without %.2f\n", (double) up, (double) still, (double) down, (double) cent, (double) whole);
+                    expect (up == 4.0f && still == 4.0f && down == 3.0f, "pitch: a notch of the wheel is a semitone, a trackpad's small steps add up");
+                    expect (std::abs (cent - 3.01f) < 1.0e-4f && whole == 4.0f, "pitch: with Shift the wheel goes in cents, then back to whole semitones");
+
+                    drag (30, juce::ModifierKeys::shiftModifier);
+                    const float fine = raw (ParamIDs::pitch);
+                    std::printf ("      dragged by 30 px with Shift: 4 -> %.2f st\n", (double) fine);
+                    expect (fine > 4.0f && fine < 6.0f && std::abs (fine - std::round (fine)) > 0.005f, "pitch: a drag with Shift is fine");
+
+                    clickAt (screenCentre (*vocal));
+                    pump (100);
+                    expect ((int) raw (ParamIDs::pitchMode) == ml::PitchShifter::vocal && vocal->getToggleState(), "pitch: a click picks the algorithm");
+                    expect (knob->getTextFromValue (2.5) == "+2.50 st" && knob->getTextFromValue (-3.0) == juce::String (juce::CharPointer_UTF8 ("\xe2\x88\x92" "3 st"))
+                            && knob->getValueFromText ("-2") == -2.0 && std::abs (knob->getValueFromText ("35 ct") - 0.35) < 1.0e-9 && knob->getValueFromText ("99") == 12.0,
+                            "pitch: what the box shows, and what can be typed into it");
+
+                    knob->setValue (0.0, juce::sendNotificationSync);
+                    pump (50);
+                    expect (raw (ParamIDs::pitchOn) > 0.5f, "pitch: back at 0 it stays on (the delay must not come and go with the knob)");
+                    set (ParamIDs::pitchOn, 0.0f);
+                    set (ParamIDs::pitchMode, (float) ml::PitchShifter::modern);
+                    pump (100);
+                    expect (proc.getLatencySamples() == 0, "pitch: switched off, the delay is gone");
+                }
+
+                // ---- Shift: ten times finer, on every knob and slider of the page ----
+                std::vector<FineSlider*> sliders;
+                std::function<void (juce::Component&)> collect = [&] (juce::Component& c)
+                {
+                    if (auto* f = dynamic_cast<FineSlider*> (&c); f != nullptr && c.isShowing() && c.isEnabled() && f != knob)
+                        sliders.push_back (f);
+                    for (auto* child : c.getChildren())
+                        collect (*child);
+                };
+                collect (view);
+                int asExpected = 0;
+                for (auto* slider : sliders)
+                {
+                    const double before = slider->getValue(), middle = slider->proportionOfLengthToValue (0.5);
+                    const bool rotary = slider->isRotary();
+                    double moved[2] {};
+                    for (int fine = 0; fine < 2; ++fine)
+                    {
+                        slider->setValue (middle, juce::sendNotificationSync);
+                        pump (30);
+                        // a knob is taken anywhere on it, a slider at its handle
+                        const auto from = slider->localPointToGlobal (rotary ? juce::Point<int> (slider->getWidth() / 2, (slider->getHeight() - 20) / 2)
+                                                                             : juce::Point<int> (juce::roundToInt (slider->getPositionOfValue (middle)), slider->getHeight() / 2));
+                        const juce::ModifierKeys held (juce::ModifierKeys::leftButtonModifier | (fine == 1 ? juce::ModifierKeys::shiftModifier : 0));
+                        auto send = [&] (juce::Point<int> p, juce::ModifierKeys mods)
+                        {
+                            juce::ModifierKeys::currentModifiers = mods;
+                            mouseEvent (p, mods);
+                        };
+                        send (from, juce::ModifierKeys());
+                        pump (15);
+                        send (from, held);
+                        pump (15);
+                        const double start = slider->valueToProportionOfLength (slider->getValue());
+                        for (int i = 1; i <= 50; ++i) // slowly, a pixel at a time, like somebody who wants to be exact
+                        {
+                            send (from.translated (rotary ? 0 : i, rotary ? -i : 0), held);
+                            pump (2);
+                        }
+                        moved[fine] = slider->valueToProportionOfLength (slider->getValue()) - start;
+                        send (from.translated (rotary ? 0 : 50, rotary ? -50 : 0), juce::ModifierKeys());
+                        pump (20);
+                    }
+                    slider->setValue (before, juce::sendNotificationSync);
+                    const bool good = moved[0] > 0.03 && moved[1] > 0.05 * moved[0] && moved[1] < 0.15 * moved[0];
+                    asExpected += good ? 1 : 0;
+                    if (! good)
+                        std::printf ("      %s slider from %g to %g: 50 px move it by %.1f %%, with Shift by %.2f %%\n", rotary ? "a round" : "a straight",
+                                     slider->getMinimum(), slider->getMaximum(), 100.0 * moved[0], 100.0 * moved[1]);
+                }
+                expect (sliders.size() >= 9 && asExpected == (int) sliders.size(),
+                        ("Shift moves every knob and slider of the page a tenth as far (" + juce::String (asExpected) + " of " + juce::String ((int) sliders.size()) + ")").toRawUTF8());
+                proc.uiState.setProperty (ui::page, 0, nullptr);
+                pump (200);
             }
 
             // ---- 1.5.2: the oscilloscope at its new defaults (2 s window, 240 Hz) ----
