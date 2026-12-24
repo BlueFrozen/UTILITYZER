@@ -194,6 +194,63 @@ static void tones()
     }
 }
 
+/** How far a partial is from a frequency on average, in cents, by its phase from 25 ms to 25 ms. */
+static double averageOffset (const Samples& x, size_t from, double hz, double fs)
+{
+    constexpr int size = 9600, step = 1200;
+    double last = 0.0, sum = 0.0;
+    int count = 0;
+    for (size_t at = from; at + size <= x.size(); at += step)
+    {
+        std::complex<double> z;
+        for (size_t i = 0; i < size; ++i)
+            z += (0.5 - 0.5 * std::cos (2.0 * ml::pi * (double) i / size)) * (double) x[at + i]
+                 * std::polar (1.0, -2.0 * ml::pi * std::fmod (hz * (double) (at + i) / fs, 1.0));
+        const double phase = std::arg (z);
+        if (at > from)
+        {
+            const double turn = phase - last;
+            sum += turn - 2.0 * ml::pi * std::round (turn / (2.0 * ml::pi));
+            ++count;
+        }
+        last = phase;
+    }
+    return cents (hz + sum / (2.0 * ml::pi * count) * fs / step, hz);
+}
+
+/** Several notes at once, moved by a few cents or more: every one of them lands where it belongs. */
+static void together()
+{
+    constexpr double fs = 48000.0;
+    const std::vector<std::vector<double>> chords { { 220.0, 277.18 }, { 220.0, 277.18, 329.63 }, { 440.0, 587.33 } };
+    std::vector<Samples> played;
+    for (const auto& notes : chords)
+    {
+        Samples x ((size_t) (2.2 * fs), 0.0f);
+        for (double f0 : notes)
+            for (int h = 1; h * f0 < 4000.0; ++h)
+                for (size_t i = 0; i < x.size(); ++i)
+                    x[i] += (float) (0.1 / h * std::sin (2.0 * ml::pi * std::fmod (h * f0 * (double) i / fs, 1.0) + 1.7 * h * h));
+        played.push_back (std::move (x));
+    }
+    for (int mode : { (int) Shifter::vocal, (int) Shifter::melody, (int) Shifter::modern, (int) Shifter::classic, (int) Shifter::beats })
+    {
+        double worst = 0.0;
+        for (size_t c = 0; c < chords.size(); ++c)
+            for (float st : { 0.2f, 0.5f, -2.0f })
+            {
+                Render r;
+                r.mode = mode;
+                r.semitones = [st] (int64_t) { return st; };
+                const auto y = render (r, played[c]);
+                for (double f0 : chords[c])
+                    worst = juce::jmax (worst, std::abs (averageOffset (y, 24000, f0 * std::pow (2.0, st / 12.0), fs)));
+            }
+        near ((juce::String ("Pitch ") + Shifter::modeName (mode) + ": two and three notes at once, +20 ct, +50 ct, -2 st: every one in tune (cents)").toRawUTF8(),
+              worst, 0.0, 2.0);
+    }
+}
+
 /** The knobs go in tenths of a cent: so does the pitch. */
 static void precision()
 {
@@ -728,6 +785,7 @@ static void run()
     transform();
     offAndZero();
     tones();
+    together();
     precision();
     voices();
     hitFinder();

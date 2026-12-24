@@ -935,15 +935,29 @@ public:
             };
             // mouse events go in through the window's peer, exactly as the OS layer feeds them; the
             // OS pointer is moved along so live position queries agree
-            auto mouseEvent = [&editor] (juce::Point<int> screen, juce::ModifierKeys mods)
+            double pointerMoved = 0.0; // when the real one was
+            auto mouseEvent = [&editor, &pump, &pointerMoved, clock] (juce::Point<int> screen, juce::ModifierKeys mods)
             {
                #if JUCE_WINDOWS || JUCE_MAC
                 // moving the real pointer makes Windows and macOS send a move without the button,
                 // which ends a drag made of injected events (a real drag holds the button): move it
-                // only when no button is held
-                if (! mods.isAnyMouseButtonDown())
+                // only when no button is held, and give that event the time to arrive before the button goes down
+                if (mods.isAnyMouseButtonDown())
+                {
+                    if (const double since = clock() - pointerMoved; since < 100.0)
+                    {
+                        const auto keys = juce::ModifierKeys::currentModifiers;
+                        pump ((int) (101.0 - since));
+                        juce::ModifierKeys::currentModifiers = keys;
+                        pointerMoved = 0.0;
+                    }
+                }
+                else
                #endif
-                juce::Desktop::setMousePosition (screen);
+                {
+                    juce::Desktop::setMousePosition (screen);
+                    pointerMoved = clock();
+                }
                 if (auto* peer = editor->getPeer())
                     peer->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, peer->globalToLocal (screen.toFloat()), mods,
                                             juce::MouseInputSource::defaultPressure, juce::MouseInputSource::defaultOrientation,
@@ -1429,60 +1443,65 @@ public:
                     const double before = slider->getValue(), middle = slider->proportionOfLengthToValue (0.5);
                     const bool rotary = slider->isRotary();
                     double moved[2] {}, turned[2] {};
-                    for (int fine = 0; fine < 2; ++fine)
+                    bool good = false, goodWheel = false;
+                    for (int attempt = 0; attempt < 3 && ! (good && goodWheel); ++attempt) // (the system's own mouse events can end a drag)
                     {
-                        slider->setValue (middle, juce::sendNotificationSync);
-                        pump (30);
-                        // a knob is taken anywhere on it, a slider at its handle
-                        const auto from = slider->localPointToGlobal (rotary ? juce::Point<int> (slider->getWidth() / 2, (slider->getHeight() - 20) / 2)
-                                                                             : juce::Point<int> (juce::roundToInt (slider->getPositionOfValue (middle)), slider->getHeight() / 2));
-                        const juce::ModifierKeys held (juce::ModifierKeys::leftButtonModifier | (fine == 1 ? juce::ModifierKeys::shiftModifier : 0));
-                        auto send = [&] (juce::Point<int> p, juce::ModifierKeys mods)
+                        pump (attempt * 200);
+                        for (int fine = 0; fine < 2; ++fine)
                         {
-                            juce::ModifierKeys::currentModifiers = mods;
-                            mouseEvent (p, mods);
-                        };
-                        send (from, juce::ModifierKeys());
-                        pump (15);
-                        send (from, held);
-                        pump (15);
-                        const double start = slider->valueToProportionOfLength (slider->getValue());
-                        for (int i = 1; i <= 50; ++i) // slowly, a pixel at a time, like somebody who wants to be exact
-                        {
-                            if (slowDisplay && i % 10 != 0) // (minutes otherwise)
-                                continue;
-                            send (from.translated (rotary ? 0 : i, rotary ? -i : 0), held);
-                            pump (2);
-                        }
-                        moved[fine] = slider->valueToProportionOfLength (slider->getValue()) - start;
-                        send (from.translated (rotary ? 0 : 50, rotary ? -50 : 0), juce::ModifierKeys());
-                        pump (20);
+                            slider->setValue (middle, juce::sendNotificationSync);
+                            pump (30);
+                            // a knob is taken anywhere on it, a slider at its handle
+                            const auto from = slider->localPointToGlobal (rotary ? juce::Point<int> (slider->getWidth() / 2, (slider->getHeight() - 20) / 2)
+                                                                                 : juce::Point<int> (juce::roundToInt (slider->getPositionOfValue (middle)), slider->getHeight() / 2));
+                            const juce::ModifierKeys held (juce::ModifierKeys::leftButtonModifier | (fine == 1 ? juce::ModifierKeys::shiftModifier : 0));
+                            auto send = [&] (juce::Point<int> p, juce::ModifierKeys mods)
+                            {
+                                juce::ModifierKeys::currentModifiers = mods;
+                                mouseEvent (p, mods);
+                            };
+                            send (from, juce::ModifierKeys());
+                            pump (15);
+                            send (from, held);
+                            pump (15);
+                            const double start = slider->valueToProportionOfLength (slider->getValue());
+                            for (int i = 1; i <= 50; ++i) // slowly, a pixel at a time, like somebody who wants to be exact
+                            {
+                                if (slowDisplay && i % 10 != 0) // (minutes otherwise)
+                                    continue;
+                                send (from.translated (rotary ? 0 : i, rotary ? -i : 0), held);
+                                pump (2);
+                            }
+                            moved[fine] = slider->valueToProportionOfLength (slider->getValue()) - start;
+                            send (from.translated (rotary ? 0 : 50, rotary ? -50 : 0), juce::ModifierKeys());
+                            pump (20);
 
-                        // ... and the wheel, three notches
-                        slider->setValue (middle, juce::sendNotificationSync);
-                        pump (20);
-                        const double wheelStart = slider->valueToProportionOfLength (slider->getValue());
-                        for (int i = 0; i < 3; ++i)
-                        {
-                            juce::MouseWheelDetails d;
-                            d.deltaX = 0.0f;
-                            d.deltaY = 60.0f / 256.0f;
-                            d.isReversed = d.isInertial = d.isSmooth = false;
-                            juce::ModifierKeys::currentModifiers = juce::ModifierKeys (fine == 1 ? juce::ModifierKeys::shiftModifier : 0);
-                            if (auto* peer = editor->getPeer())
-                                peer->handleMouseWheel (juce::MouseInputSource::InputSourceType::mouse, peer->globalToLocal (from.toFloat()), juce::Time::currentTimeMillis(), d);
-                            juce::ModifierKeys::currentModifiers = juce::ModifierKeys();
-                            pump (10);
+                            // ... and the wheel, three notches
+                            slider->setValue (middle, juce::sendNotificationSync);
+                            pump (20);
+                            const double wheelStart = slider->valueToProportionOfLength (slider->getValue());
+                            for (int i = 0; i < 3; ++i)
+                            {
+                                juce::MouseWheelDetails d;
+                                d.deltaX = 0.0f;
+                                d.deltaY = 60.0f / 256.0f;
+                                d.isReversed = d.isInertial = d.isSmooth = false;
+                                juce::ModifierKeys::currentModifiers = juce::ModifierKeys (fine == 1 ? juce::ModifierKeys::shiftModifier : 0);
+                                if (auto* peer = editor->getPeer())
+                                    peer->handleMouseWheel (juce::MouseInputSource::InputSourceType::mouse, peer->globalToLocal (from.toFloat()), juce::Time::currentTimeMillis(), d);
+                                juce::ModifierKeys::currentModifiers = juce::ModifierKeys();
+                                pump (10);
+                            }
+                            turned[fine] = slider->valueToProportionOfLength (slider->getValue()) - wheelStart;
                         }
-                        turned[fine] = slider->valueToProportionOfLength (slider->getValue()) - wheelStart;
+                        good = moved[0] > 0.03 && moved[1] > 0.05 * moved[0] && moved[1] < 0.15 * moved[0];
+                        goodWheel = turned[0] > 0.01 && turned[1] > 0.05 * turned[0] && turned[1] < 0.2 * turned[0];
                     }
                     slider->setValue (before, juce::sendNotificationSync);
-                    const bool good = moved[0] > 0.03 && moved[1] > 0.05 * moved[0] && moved[1] < 0.15 * moved[0];
                     asExpected += good ? 1 : 0;
                     if (! good)
                         std::printf ("      %s slider from %g to %g: 50 px move it by %.1f %%, with Shift by %.2f %%\n", rotary ? "a round" : "a straight",
                                      slider->getMinimum(), slider->getMaximum(), 100.0 * moved[0], 100.0 * moved[1]);
-                    const bool goodWheel = turned[0] > 0.01 && turned[1] > 0.05 * turned[0] && turned[1] < 0.2 * turned[0];
                     wheelAsExpected += goodWheel ? 1 : 0;
                     if (! goodWheel)
                         std::printf ("      %s slider from %g to %g: three notches move it by %.1f %%, with Shift by %.2f %%\n", rotary ? "a round" : "a straight",

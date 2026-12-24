@@ -289,37 +289,53 @@ public:
         range must be 'bias' better than the centre to win. */
     double findSimilar (double like, double centre, double range, double length, double bias, double& quality) const noexcept
     {
-        const int n = juce::jlimit (8, maxCompare, (int) (length / coarseStep));
-        const int reach = juce::jlimit (1, maxReach, (int) (range / coarseStep));
-        const double wantAt = like / coarseStep, centreAt = centre / coarseStep;
-        const auto from = (int64_t) std::floor (wantAt) - n / 2, around = (int64_t) std::floor (centreAt) - n / 2;
-
-        std::array<float, (size_t) maxCompare> ref;
-        std::array<float, (size_t) (maxCompare + 2 * maxReach + 1)> area;
-        std::array<float, (size_t) (2 * maxReach + 1)> score;
-        copyCoarse (from, n, ref.data());
-        copyCoarse (around - reach, n + 2 * reach, area.data());
-
-        const double refPower = 1.0e-9 + (double) dot (ref.data(), ref.data(), n);
-        double power = (double) dot (area.data(), area.data(), n), best = -9.0;
+        Likeness l;
+        compare (like, centre, range, length, l);
+        const auto& score = l.score;
+        double best = -9.0;
         int at = 0;
-        for (int k = 0; k <= 2 * reach; ++k)
+        for (int k = 0; k <= 2 * l.reach; ++k)
         {
-            const double c = (double) dot (ref.data(), area.data() + k, n) / std::sqrt (refPower * juce::jmax (1.0e-9, power));
-            score[(size_t) k] = (float) c;
-            const double s = c - bias * std::abs (k - reach) / reach;
+            const double s = score[(size_t) k] - bias * std::abs (k - l.reach) / l.reach;
             if (s > best)
             {
                 best = s;
                 at = k;
             }
-            const double out = area[(size_t) k], in = k < 2 * reach ? area[(size_t) (k + n)] : 0.0f;
-            power += in * in - out * out;
         }
         quality = score[(size_t) at];
-        const double between = at > 0 && at < 2 * reach ? peakOffset (score[(size_t) at - 1], score[(size_t) at], score[(size_t) at + 1]) : 0.0;
-        // (both positions were rounded down to the coarse grid)
-        return ((double) (at - reach) + between + (wantAt - std::floor (wantAt)) - (centreAt - std::floor (centreAt))) * coarseStep;
+        const double between = at > 0 && at < 2 * l.reach ? peakOffset (score[(size_t) at - 1], score[(size_t) at], score[(size_t) at + 1]) : 0.0;
+        return ((double) (at - l.reach) + between + l.fraction) * coarseStep;
+    }
+
+    /** Where to read next so that a voice's pulses stay evenly spaced: straight on ('goesOn'), or some periods away
+        from there, nearer to the centre. Within centre +- range; the offset from the centre. repeats: how well the
+        waveform repeats itself within that range - nearly 1 for a voice, far less for several at once or for noise,
+        negative when there is no telling (a deep voice's other pulses can be out of reach). */
+    double findPulse (double goesOn, double centre, double range, double length, double bias, double& repeats) const noexcept
+    {
+        Likeness l;
+        compare (goesOn, centre, range, length, l);
+        const int apart = juce::jmax (2, (int) std::ceil (0.0009 * sampleRate / coarseStep)); // the shortest period: 1100 Hz
+        double best = -9.0, place = 0.0;
+        repeats = -1.0;
+        for (int k = 1; k < 2 * l.reach; ++k)
+        {
+            const double before = l.score[(size_t) k - 1], here = l.score[(size_t) k], after = l.score[(size_t) k + 1];
+            if (here < before || here <= after || std::abs (k - l.reach - l.shift) < apart)
+                continue;
+            const double between = peakOffset (before, here, after), top = here - 0.25 * (before - after) * between;
+            repeats = juce::jmax (repeats, top);
+            const double s = top - bias * std::abs (k - l.reach) / l.reach;
+            if (s > best)
+            {
+                best = s;
+                place = ((double) (k - l.reach) + between + l.fraction) * coarseStep;
+            }
+        }
+        if (std::abs (l.shift) <= l.reach && 1.0 - bias * std::abs (l.shift) / l.reach >= best)
+            return goesOn - centre; // (exactly: nothing has to be lined up then)
+        return best > 0.3 ? place : 0.0;
     }
 
     /** The period of a voice around a position, in seconds (65 to 900 Hz), or 0 when there is none. */
@@ -462,6 +478,39 @@ private:
         coarse[(size_t) (coarsePos++ & (coarseSize - 1))] = coarseSum / (float) coarseStep;
         coarseSum = 0.0f;
         coarseCount = 0;
+    }
+
+    /** How much the input around each place within centre +- range looks like it does around 'like'. */
+    struct Likeness
+    {
+        int reach = 1;         // so many places on either side of the centre, a coarse step apart
+        int shift = 0;         // 'like' itself is this many places from the centre
+        double fraction = 0.0; // the places are this part of a step later (both positions were rounded down)
+        std::array<float, (size_t) (2 * maxReach + 1)> score;
+    };
+
+    void compare (double like, double centre, double range, double length, Likeness& l) const noexcept
+    {
+        const int n = juce::jlimit (8, maxCompare, (int) (length / coarseStep));
+        const int reach = juce::jlimit (1, maxReach, (int) (range / coarseStep));
+        const double wantAt = like / coarseStep, centreAt = centre / coarseStep;
+        const auto from = (int64_t) std::floor (wantAt) - n / 2, around = (int64_t) std::floor (centreAt) - n / 2;
+        l.reach = reach;
+        l.shift = (int) juce::jlimit ((int64_t) -100000, (int64_t) 100000, from - around);
+        l.fraction = (wantAt - std::floor (wantAt)) - (centreAt - std::floor (centreAt));
+
+        std::array<float, (size_t) maxCompare> ref;
+        std::array<float, (size_t) (maxCompare + 2 * maxReach + 1)> area;
+        copyCoarse (from, n, ref.data());
+        copyCoarse (around - reach, n + 2 * reach, area.data());
+        const double refPower = 1.0e-9 + (double) dot (ref.data(), ref.data(), n);
+        double power = (double) dot (area.data(), area.data(), n);
+        for (int k = 0; k <= 2 * reach; ++k)
+        {
+            l.score[(size_t) k] = (float) ((double) dot (ref.data(), area.data() + k, n) / std::sqrt (refPower * juce::jmax (1.0e-9, power)));
+            const double out = area[(size_t) k], in = k < 2 * reach ? area[(size_t) (k + n)] : 0.0f;
+            power += in * in - out * out;
+        }
     }
 
     void copyCoarse (int64_t from, int n, float* dest) const noexcept
@@ -745,6 +794,7 @@ public:
         fresh = true;
         lastHit = -1;
         haveQuiet = false;
+        repeats = 0.0;
         std::fill (angle.begin(), angle.end(), 0.0f);
         for (auto* v : { &out[0], &out[1], &outSum })
             std::fill (v->begin(), v->end(), 0.0f);
@@ -820,12 +870,14 @@ private:
         voiced = 0.0;
         if (setup.voice && ! fresh && around.nearest (t) > zone)
         {
-            // a few ms to and fro, to where the waveform goes on like the grain before: the voice's pulses
-            // then stay pulses (their harmonics keep their places to each other)
+            // straight on from the grain before, or a few ms to and fro to where the waveform is the same again: the
+            // voice's pulses then stay pulses (their harmonics keep their places to each other)
             double alike = 0.0;
             const double goesOn = lastPosition + 0.5 * (speed + lastSpeed) * hop;
-            position += in.findSimilar (goesOn, position, 0.0085 * sampleRate, 0.012 * sampleRate, 0.03, alike);
-            voiced = juce::jlimit (0.0, 1.0, (alike - 0.8) / 0.18);
+            position += in.findPulse (goesOn, position, 0.0085 * sampleRate, 0.012 * sampleRate, 0.03, alike);
+            if (alike >= 0.0)
+                repeats = alike;
+            voiced = juce::jlimit (0.0, 1.0, (repeats - 0.8) / 0.18);
         }
         whole = (int64_t) std::llround (position);
 
@@ -990,6 +1042,8 @@ private:
                 frequency += 2.0 * pi / fft.size() * offsetOfPeak (i);
             }
             a = wrapped ((double) angle[i] + frequency * turn);
+            // A voice's pulses line all of its harmonics up: what is left of the angles is error, and goes. (Not so
+            // with several voices at once: each needs its own angles, or they fall back to their old pitch.)
             a *= 1.0 - 0.35 * voiced;
         }
         const float cs = std::cos ((float) a), sn = std::sin ((float) a);
@@ -1098,7 +1152,8 @@ private:
     // the frame being made
     int64_t next = 0, whole = 0, lastWhole = 0;
     int stage = 0;
-    double position = 0.0, lastPosition = 0.0, speed = 1.0, lastSpeed = 1.0, voiced = 0.0;
+    double position = 0.0, lastPosition = 0.0, speed = 1.0, lastSpeed = 1.0;
+    double repeats = 0.0, voiced = 0.0; // how well the waveform repeats itself; is it one voice (0 to 1)
     int64_t hit = -1, lastHit = -1; // the hit inside this frame, or -1
     bool fresh = true, shifted = false, monoFrame = false, haveQuiet = false;
 };

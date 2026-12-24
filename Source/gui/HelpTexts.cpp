@@ -244,7 +244,7 @@ MELODY is for chords, keys, pads and strings: the cleanest notes.
 MODERN is for a whole beat or a finished master, everything at once.
 CLASSIC works the way the first digital pitch shifters did, with splices. Very punchy; best on basses and single notes, a little rough on chords.
 BEATS is for drum loops with 808s.
-SAMPLER repeats fixed 40 ms cycles like the hardware samplers of the 90s. Gritty on purpose.
+SAMPLER repeats fixed 40 ms cycles like the hardware samplers of the 90s. Gritty on purpose, and too coarse to tune by cents.
 
 ## How it works
 MODERN, MELODY, VOCAL and BEATS are phase vocoders. Short overlapping grains of the sound are taken apart into their partials, turned so that every partial runs on smoothly from the grain before, put back together and played at the new speed. A long window tells neighbouring notes apart better, a short one keeps drums tighter: MELODY uses 100 ms, MODERN 64 ms, VOCAL 43 ms, BEATS 64 ms below 254 Hz and 43 ms above. VOCAL also keeps the pulses of the vocal cords in step.
