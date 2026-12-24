@@ -18,7 +18,7 @@ juce::String signedText (double v, int decimals, const juce::String& unit)
     return (shown > 0.0 ? "+" : shown < 0.0 ? minus : juce::String()) + theme::num (std::abs (shown), decimals) + unit;
 }
 
-/** The algorithms as they stand on the panel, two in a row, and what each is for. */
+/** The algorithms as they stand on the panel, three in a row, and what each is for. */
 constexpr int pitchOrder[ml::PitchShifter::numModes] = { ml::PitchShifter::vocal, ml::PitchShifter::melody, ml::PitchShifter::modern,
                                                          ml::PitchShifter::classic, ml::PitchShifter::beats, ml::PitchShifter::sampler };
 const char* pitchPurpose (int mode)
@@ -76,18 +76,17 @@ void PitchKnob::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWhee
         return;
     wheel -= (float) steps;
     hideTextBox (false); // a value typed but not entered yet counts
-    const double now = getValue();
-    const double next = isFine (e.mods) ? now + 0.01 * steps
-                      : steps > 0 ? std::floor (now + 1.0e-6) + steps : std::ceil (now - 1.0e-6) + steps; // to whole semitones
+    const double size = step (e.mods), now = getValue() / size;
+    const double next = (steps > 0 ? std::floor (now + 1.0e-3) : std::ceil (now - 1.0e-3)) + steps; // onto the steps
     juce::Slider::ScopedDragNotification moving (*this);
-    setValue (juce::jlimit (getMinimum(), getMaximum(), next), juce::sendNotificationSync);
+    setValue (juce::jlimit (getMinimum(), getMaximum(), next * size), juce::sendNotificationSync);
 }
 
 bool UtilityPanel::isEngaged (AudioColorProcessor& p)
 {
     if (raw (p, ParamIDs::utilBypass) > 0.5f)
         return false;
-    if (raw (p, ParamIDs::pitchOn) > 0.5f && std::abs (raw (p, ParamIDs::pitch)) > 0.005f)
+    if (p.isPitchOn() && std::abs (p.getPitchSemitones()) > 0.0005f)
         return true;
     if (raw (p, ParamIDs::invertL) > 0.5f || raw (p, ParamIDs::invertR) > 0.5f)
         return true;
@@ -130,6 +129,7 @@ UtilityPanel::UtilityPanel (AudioColorProcessor& p)
     help::tag (dcFilter, "utility.dc");
     help::tag (bypass, "utility.bypass");
     help::tag (pitch, "utility.pitch");
+    help::tag (cents, "utility.pitch");
     help::tag (pitchOn, "utility.pitch");
     for (auto& b : pitchModes)
         help::tag (b, "utility.pitch");
@@ -187,27 +187,40 @@ UtilityPanel::UtilityPanel (AudioColorProcessor& p)
     matchAtt = std::make_unique<ButtonAtt> (proc.apvts, ParamIDs::gainMatch, match);
     addAndMakeVisible (match);
 
-    // ---- pitch: the knob, its switch and the algorithms ----
+    // ---- pitch: the two knobs, their switch and the algorithms ----
     setupKnob (pitch, theme::good, 84);
     pitchAtt = std::make_unique<SliderAtt> (proc.apvts, ParamIDs::pitch, pitch);
-    pitch.getProperties().set ("origin", 0.5);
     pitch.textFromValueFunction = [] (double v) { return ml::semitonesToText (v).replaceCharacter ('-', minus[0]) + " st"; };
     pitch.valueFromTextFunction = [this] (const juce::String& t)
     {
         constexpr double octave = ml::PitchShifter::maxSemitones;
         return juce::jlimit (-octave, octave, ml::parseSemitones (t).value_or (pitch.getValue()));
     };
-    pitch.updateText();
     pitch.setTooltip ("Pitch, -12 to +12 semitones: the key changes, tempo and timing stay. Turning the knob switches it on. "
-                      "It goes in whole semitones; hold Shift for cents, or type (\"-3\", \"0.5\", \"20 ct\"). Double-click: 0");
-    // turning the knob is meant to be heard: it switches PITCH on (automation of the knob doesn't)
-    pitch.onDragStart = [this] { pitchHeld = true; };
-    pitch.onDragEnd = [this] { pitchHeld = false; };
-    pitch.onValueChange = [this]
+                      "It goes in whole semitones; CENTS beside it does the rest. Double-click: 0");
+    setupKnob (cents, theme::good, 84);
+    centsAtt = std::make_unique<SliderAtt> (proc.apvts, ParamIDs::pitchCents, cents);
+    cents.textFromValueFunction = [] (double v) { return ml::centsToText (v).replaceCharacter ('-', minus[0]) + " ct"; };
+    cents.valueFromTextFunction = [this] (const juce::String& t)
     {
-        if (pitchHeld && std::abs (pitch.getValue()) > 0.005 && raw (proc, ParamIDs::pitchOn) < 0.5f)
-            setParam (ParamIDs::pitchOn, 1.0f);
+        constexpr double semitone = ml::PitchShifter::maxCents;
+        return juce::jlimit (-semitone, semitone, ml::parseCents (t).value_or (cents.getValue()));
     };
+    cents.setTooltip ("Fine pitch, -100 to +100 cents (hundredths of a semitone), added to the semitones: to match another tuning, "
+                      "or by ear. One cent at a time, with Shift a tenth of one, or type (\"-31.8\"). Double-click: 0");
+    // turning a knob is meant to be heard: it switches PITCH on (automation of it doesn't)
+    for (auto* k : { &pitch, &cents })
+    {
+        k->getProperties().set ("origin", 0.5);
+        k->updateText();
+        k->onDragStart = [this] { pitchHeld = true; };
+        k->onDragEnd = [this] { pitchHeld = false; };
+        k->onValueChange = [this, k]
+        {
+            if (pitchHeld && std::abs (k->getValue()) > 1.0e-6 && ! proc.isPitchOn())
+                setParam (ParamIDs::pitchOn, 1.0f);
+        };
+    }
 
     pitchOn.setClickingTogglesState (true);
     pitchOn.setColour (juce::TextButton::buttonOnColourId, theme::good);
@@ -360,21 +373,18 @@ void UtilityPanel::resized()
     r.removeFromTop (26);
 
     constexpr int capH = 20, labelH = 15, textH = 20, rowH = 24, smallH = 22, infoH = 15, dcBodyH = 84, noteH = 16;
-    // two gain knobs side by side; pitch and phase: the knob on the left, its buttons on the right
+    // gain and pitch: two knobs side by side, all four of a size, their buttons below; phase: the knob on the left,
+    // its buttons on the right
     const int colW = (r.getWidth() - 10) / 2;
-    const int gainKnob = juce::jlimit (60, 104, colW - 18);
+    constexpr int phaseBody = labelH + 3 * smallH + 6 + 4;
     constexpr int fixed = (capH + labelH + textH + 4 + rowH + 5 + rowH + infoH) // gains (without the knobs)
-                        + (rowH + 4)                                         // pitch (without the knob)
-                        + (capH + rowH)                                      // polarity
-                        + capH                                               // phase (without the knob)
-                        + (capH + dcBodyH);                                  // dc
-    // the two bodies share what is left, above what their buttons need
-    constexpr int pitchLeast = 3 * smallH + 2 * 4 + 4 + noteH, phaseLeast = labelH + 3 * smallH + 6 + 4;
-    const int room = r.getHeight() - fixed - gainKnob - pitchLeast - phaseLeast - 4 * 10;
-    const int pitchBody = pitchLeast + juce::jlimit (0, 26, room / 2);
-    const int phaseBody = phaseLeast + juce::jlimit (0, 22, room / 2);
-    const int gap = juce::jlimit (4, 22, (r.getHeight() - fixed - gainKnob - pitchBody - phaseBody) / 4);
-    constexpr int knobW = 104, sideGap = 10;
+                        + (rowH + 2 + labelH + textH + 5 + 2 * smallH + 4 + noteH) // pitch (without the knobs)
+                        + (capH + rowH)                                         // polarity
+                        + (capH + phaseBody)                                    // phase
+                        + (capH + dcBodyH);                                     // dc
+    const int knob = juce::jlimit (56, juce::jmin (104, colW - 18), (r.getHeight() - fixed - 4 * 10) / 2);
+    const int gap = juce::jlimit (2, 22, (r.getHeight() - fixed - 2 * knob) / 4);
+    constexpr int phaseW = 104, sideGap = 10;
 
     auto captionRow = [&] (juce::Rectangle<float>& caption, DeltaButton& delta)
     {
@@ -383,15 +393,21 @@ void UtilityPanel::resized()
         caption = row.toFloat();
     };
 
+    // two knobs side by side, a label over each
+    auto knobPair = [&] (juce::Slider& a, juce::Rectangle<float>& labelA, juce::Slider& b, juce::Rectangle<float>& labelB)
+    {
+        auto labels = r.removeFromTop (labelH);
+        labelA = labels.removeFromLeft (colW).toFloat();
+        labelB = labels.removeFromRight (colW).toFloat();
+        auto knobs = r.removeFromTop (knob + textH);
+        a.setBounds (knobs.removeFromLeft (colW).withSizeKeepingCentre (juce::jmin (colW, juce::jmax (knob, 96)), knob + textH));
+        b.setBounds (knobs.removeFromRight (colW).withSizeKeepingCentre (juce::jmin (colW, juce::jmax (knob, 96)), knob + textH));
+    };
+
     // gains: INPUT | OUTPUT, each with its own 0 dB button, UNITY GAIN under both
     captionRow (gainCaption, deltaGain);
     {
-        auto labels = r.removeFromTop (labelH);
-        inputLabel = labels.removeFromLeft (colW).toFloat();
-        outputLabel = labels.removeFromRight (colW).toFloat();
-        auto knobs = r.removeFromTop (gainKnob + textH);
-        inputGain.setBounds (knobs.removeFromLeft (colW).withSizeKeepingCentre (juce::jmin (colW, juce::jmax (gainKnob, 96)), gainKnob + textH));
-        gain.setBounds (knobs.removeFromRight (colW).withSizeKeepingCentre (juce::jmin (colW, juce::jmax (gainKnob, 96)), gainKnob + textH));
+        knobPair (inputGain, inputLabel, gain, outputLabel);
         r.removeFromTop (4);
         auto zeros = r.removeFromTop (rowH);
         inputUnity.setBounds (zeros.removeFromLeft (colW).withSizeKeepingCentre (juce::jmin (colW, 84), rowH));
@@ -402,25 +418,24 @@ void UtilityPanel::resized()
     matchArea = r.removeFromTop (infoH).toFloat();
     r.removeFromTop (gap);
 
-    // pitch: the switch in the caption's place, the knob, the algorithms two in a row, what the chosen one is for
+    // pitch: the switch in the caption's place, SEMITONES | CENTS, the algorithms three in a row, what the chosen one is for
     {
         auto head = r.removeFromTop (rowH);
         pitchOn.setBounds (head.removeFromLeft (86).withSizeKeepingCentre (86, 21));
         pitchLine = head.toFloat();
-        r.removeFromTop (4);
-        auto body = r.removeFromTop (pitchBody);
-        pitch.setBounds (body.removeFromLeft (knobW));
-        pitchKnobArea = pitch.getBounds().toFloat().withTrimmedBottom ((float) textH);
-        body.removeFromLeft (sideGap);
-        auto grid = body.withSizeKeepingCentre (body.getWidth(), pitchLeast);
-        for (size_t row = 0; row < pitchModes.size() / 2; ++row)
+        r.removeFromTop (2);
+        knobPair (pitch, semitonesLabel, cents, centsLabel);
+        r.removeFromTop (5);
+        for (size_t row = 0; row < 2; ++row)
         {
-            auto line = grid.removeFromTop (smallH);
-            pitchModes[2 * row].setBounds (line.removeFromLeft (line.getWidth() / 2).withTrimmedRight (2));
-            pitchModes[2 * row + 1].setBounds (line.withTrimmedLeft (2));
-            grid.removeFromTop (4);
+            auto line = r.removeFromTop (smallH);
+            const int w = line.getWidth() / 3;
+            for (size_t i = 0; i < 3; ++i)
+                pitchModes[3 * row + i].setBounds ((i < 2 ? line.removeFromLeft (w) : line).withTrimmedLeft (i == 0 ? 0 : 2).withTrimmedRight (i == 2 ? 0 : 2));
+            if (row == 0)
+                r.removeFromTop (4);
         }
-        pitchNote = grid.toFloat();
+        pitchNote = r.removeFromTop (noteH).toFloat();
     }
     r.removeFromTop (gap);
 
@@ -437,10 +452,9 @@ void UtilityPanel::resized()
     captionRow (phaseCaption, deltaPhase);
     {
         auto body = r.removeFromTop (phaseBody);
-        phase.setBounds (body.removeFromLeft (knobW));
+        phase.setBounds (body.removeFromLeft (phaseW));
         phaseKnobArea = phase.getBounds().toFloat().withTrimmedBottom ((float) textH);
         body.removeFromLeft (sideGap);
-        body = body.withSizeKeepingCentre (body.getWidth(), phaseLeast);
         targetCaption = body.removeFromTop (labelH).toFloat();
         auto targetRow = body.removeFromTop (smallH);
         const int tw = targetRow.getWidth() / 3;
@@ -497,11 +511,14 @@ void UtilityPanel::refresh()
 
     const bool pitchIsOn = raw (proc, ParamIDs::pitchOn) > 0.5f;
     const juce::String pitchNow = pitchIsOn ? pitchPurpose (juce::roundToInt (raw (proc, ParamIDs::pitchMode)))
-                                            : "Off - turn the knob to start";
+                                            : "Off - turn a knob to start";
+    const bool both = std::abs (raw (proc, ParamIDs::pitch)) > 1.0e-6f && std::abs (raw (proc, ParamIDs::pitchCents)) > 1.0e-6f;
+    const auto sum = both ? ml::semitonesToText (proc.getPitchSemitones()).replaceCharacter ('-', minus[0]) + " st" : juce::String();
 
-    if (m != matchText || d != dcReadout || dOut != dcOutReadout || byp != bypassed || pitchNow != pitchText || pitchIsOn != pitchLit)
+    if (m != matchText || d != dcReadout || dOut != dcOutReadout || byp != bypassed || pitchNow != pitchText || sum != pitchSum || pitchIsOn != pitchLit)
     {
         pitchText = pitchNow;
+        pitchSum = sum;
         pitchLit = pitchIsOn;
         matchText = m;
         dcReadout = d;
@@ -536,6 +553,8 @@ void UtilityPanel::paint (juce::Graphics& g)
     g.setColour (theme::faint);
     g.drawText ("INPUT", inputLabel, juce::Justification::centred, false);
     g.drawText ("OUTPUT", outputLabel, juce::Justification::centred, false);
+    g.drawText ("SEMITONES", semitonesLabel, juce::Justification::centred, false);
+    g.drawText ("CENTS", centsLabel, juce::Justification::centred, false);
     caption (polarityCaption, "POLARITY");
     caption (phaseCaption, "PHASE OFFSET");
     caption (dcCaption, "DC OFFSET / FILTER");
@@ -544,28 +563,46 @@ void UtilityPanel::paint (juce::Graphics& g)
     g.setColour (theme::dim);
     g.drawText ("APPLY TO", targetCaption, juce::Justification::centredLeft, true);
 
-    // pitch: a hairline from its switch to the delay it needs, a mark at every semitone, what the algorithm is for
+    // pitch: a hairline from its switch to the delay it needs, what the knobs add up to, a mark at every semitone and
+    // every ten cents, what the algorithm is for
     if (! pitchLine.isEmpty())
     {
         const juce::String delay = juce::String (juce::roundToInt (AudioColorProcessor::pitchLatencyMs())) + " ms";
-        const auto f = theme::label (9.5f);
+        const auto f = theme::label (9.5f), sumFont = theme::mono (12.0f);
         const float w = theme::textWidth (f, delay) + 2.0f;
-        g.setColour (theme::edge);
-        g.fillRect (pitchLine.getX() + 8.0f, pitchLine.getCentreY(), pitchLine.getWidth() - 8.0f - w - 6.0f, 1.0f);
+        auto line = pitchLine.withTrimmedLeft (8.0f);
         g.setFont (f);
         g.setColour (pitchLit ? theme::good.withAlpha (0.85f) : theme::faint);
-        g.drawText (delay, pitchLine, juce::Justification::centredRight, false);
-
-        const auto c = pitchKnobArea.getCentre();
-        const float ringR = juce::jmin (pitchKnobArea.getWidth(), pitchKnobArea.getHeight()) * 0.5f - 4.0f;
-        const auto rotary = pitch.getRotaryParameters();
-        for (int st = -12; st <= 12; ++st)
+        g.drawText (delay, line.removeFromRight (w), juce::Justification::centredRight, false);
+        line.removeFromRight (6.0f);
+        if (pitchSum.isNotEmpty())
         {
-            const float a = rotary.startAngleRadians + (rotary.endAngleRadians - rotary.startAngleRadians) * (float) (st + 12) / 24.0f;
-            const juce::Point<float> dir (std::sin (a), -std::cos (a));
-            const bool main = st == 0 || std::abs (st) == 12;
-            g.setColour (theme::good.withAlpha (main ? 0.6f : 0.28f));
-            g.drawLine (juce::Line<float> (c + dir * (ringR + 5.0f), c + dir * (ringR + (main ? 9.0f : 7.5f))), 1.0f);
+            g.setFont (sumFont);
+            g.setColour (pitchLit ? theme::good : theme::dim);
+            g.drawText (pitchSum, line.removeFromLeft (theme::textWidth (sumFont, pitchSum) + 2.0f), juce::Justification::centredLeft, false);
+            line.removeFromLeft (6.0f);
+        }
+        g.setColour (theme::edge);
+        if (! line.isEmpty())
+            g.fillRect (line.getX(), line.getCentreY(), line.getWidth(), 1.0f);
+
+        for (auto* k : { &pitch, &cents })
+        {
+            const auto area = k->getBounds().toFloat().withTrimmedBottom ((float) k->getTextBoxHeight());
+            const auto c = area.getCentre();
+            const float ringR = juce::jmin (area.getWidth(), area.getHeight()) * 0.5f - 4.0f;
+            const auto rotary = k->getRotaryParameters();
+            const int marks = k == &pitch ? 12 : 10; // on either side of 0
+            for (int i = -marks; i <= marks; ++i)
+            {
+                if (i == 0)
+                    continue; // (the label is there, and 0 is easy to see)
+                const float a = rotary.startAngleRadians + (rotary.endAngleRadians - rotary.startAngleRadians) * (float) (i + marks) / (float) (2 * marks);
+                const juce::Point<float> dir (std::sin (a), -std::cos (a));
+                const bool main = std::abs (i) == marks || (k == &cents && std::abs (i) == marks / 2);
+                g.setColour (theme::good.withAlpha (main ? 0.6f : 0.28f));
+                g.drawLine (juce::Line<float> (c + dir * (ringR + 5.0f), c + dir * (ringR + (main ? 9.0f : 7.5f))), 1.0f);
+            }
         }
         g.setFont (theme::font (11.0f));
         g.setColour (pitchLit ? theme::dim.brighter (0.25f) : theme::faint.brighter (0.2f));
@@ -586,13 +623,13 @@ void UtilityPanel::paint (juce::Graphics& g)
         g.drawText (bypassed ? "UTILITY BYPASSED" : "UNITY: THE GAIN KNOBS COUNTER-MOVE", matchArea, juce::Justification::centred, true);
     }
 
-    // ticks around the phase ring: 0 / 90 / 270 (the value box is where 180 would be)
+    // ticks beside the phase ring: 90 and 270 (its caption is right above 0, the value box where 180 would be)
     if (! phaseKnobArea.isEmpty())
     {
         const auto c = phaseKnobArea.getCentre();
         const float ringR = juce::jmin (phaseKnobArea.getWidth(), phaseKnobArea.getHeight()) * 0.5f - 4.0f;
         g.setColour (theme::cyan.withAlpha (0.55f));
-        for (int i : { 0, 1, 3 })
+        for (int i : { 1, 3 })
         {
             const float a = juce::MathConstants<float>::halfPi * (float) i;
             const juce::Point<float> dir (std::sin (a), -std::cos (a));

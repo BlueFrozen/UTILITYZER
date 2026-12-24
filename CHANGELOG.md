@@ -16,12 +16,13 @@ to 1.5.2 below), now under its final name, for Windows, macOS and Linux.
   built in, so it doesn't need the Visual C++ Redistributable; the Linux build runs on Ubuntu
   22.04 / Debian 12 and newer and loads even where libcurl is missing (only the song lookups need
   it).
-- **PITCH** on the Utility page: -12 to +12 semitones, tempo and timing stay. Six algorithms: *VOCAL*
-  (the formants stay, so a voice keeps its character), *MELODY*, *MODERN* (whole beats and masters),
+- **PITCH** on the Utility page: two knobs, SEMITONES (-12 to +12) and CENTS (-100 to +100, down to a
+  tenth of one); tempo and timing stay. Six algorithms: *VOCAL* (the formants and the loudness stay, so a
+  voice keeps its character and its place in the mix), *MELODY*, *MODERN* (whole beats and masters),
   *CLASSIC* (spliced, like the first digital pitch shifters), *BEATS* and *SAMPLER* (gritty 40 ms
   cycles). A hit finder that works ahead of the music keeps every drum hit exactly where it was, sharp
   and at full level. That takes 120 ms while PITCH is on: the host is told, and its bypass, the A/B
-  reference in SYNC, UNITY GAIN and the knob's automation all take it into account. Off, nothing is delayed or
+  reference in SYNC, UNITY GAIN and the knobs' automation all take it into account. Off, nothing is delayed or
   touched.
 - **The logo and the bar under it** are solid white with a thin rainbow line around them, instead of
   being filled with the rainbow.

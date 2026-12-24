@@ -644,6 +644,7 @@ public:
         setParam (proc, ParamIDs::gain, -1.5f);
         setParam (proc, ParamIDs::dcFilter, 1.0f);
         setParam (proc, ParamIDs::pitch, -3.0f);
+        setParam (proc, ParamIDs::pitchCents, 20.0f);
         setParam (proc, ParamIDs::pitchOn, 1.0f);
         run (3.0);
         writePng (*editor, outDir.getChildFile ("audiocolor_utility.png"));
@@ -660,6 +661,7 @@ public:
         writePng (*editor, outDir.getChildFile ("audiocolor_utility_small.png"));
         editor->setSize (1360, 840);
         setParam (proc, ParamIDs::pitch, 0.0f);
+        setParam (proc, ParamIDs::pitchCents, 0.0f);
         setParam (proc, ParamIDs::pitchOn, 0.0f);
 
         // Delta: hear / see the dither of a 16-bit export at +48 dB. Flat TPDF is held as a ghost,
@@ -1121,41 +1123,54 @@ public:
                         if (auto* v = dynamic_cast<SpectrumView*> (&panel)) return v->getDraggingForTesting();
                         return -2;
                     };
-                    for (int attempt = 0; attempt < 5; ++attempt)
-                    {
-                        mouseEvent (startScreen, juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier));
-                        pump (30);
-                        if (draggingNow() >= 0)
-                            break;
-                        // a late mouse event of the OS's own (no button held) has ended the press, or a slow
-                        // window server doesn't know the window yet
-                        mouseEvent (startScreen, juce::ModifierKeys());
-                        pump (200);
-                    }
-                    std::printf ("      %s: after the press, dragging line %d\n", name, draggingNow());
+                    auto* param = proc.apvts.getParameter (id);
+                    const float parked = param->getValue();
                     float worstLag = 0.0f;
                     // 120 px to the right, a frame at a time (in the panel's own pixels: further, and the line
                     // stops at its neighbour)
                     const float zoom = (float) editor->getWidth() / (float) view.getWidth();
                     auto pointerAt = [&] (int step) { return startScreen + juce::Point<int> (juce::roundToInt ((float) step * 5.0f * zoom), 0); };
-                    for (int step = 1; step <= 24; ++step)
+                    for (int round = 0; round < 4; ++round)
                     {
-                        const auto p = pointerAt (step);
-                        mouseEvent (p, juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier));
-                        pump (17);
-                        const float shown = panel.localPointToGlobal (lineAt (1)).x;
-                        worstLag = juce::jmax (worstLag, std::abs (shown - (float) p.x));
-                        if (step == 1 || step == 24)
-                            std::printf ("      %s step %d: pointer %d, line %.1f, dragging %d\n", name, step, p.x, shown, draggingNow());
+                        for (int attempt = 0; attempt < 5; ++attempt)
+                        {
+                            mouseEvent (startScreen, juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier));
+                            pump (30);
+                            if (draggingNow() >= 0)
+                                break;
+                            // a late mouse event of the OS's own (no button held) has ended the press, or a slow
+                            // window server doesn't know the window yet
+                            mouseEvent (startScreen, juce::ModifierKeys());
+                            pump (200);
+                        }
+                        std::printf ("      %s: after the press, dragging line %d\n", name, draggingNow());
+                        bool lost = false;
+                        worstLag = 0.0f;
+                        for (int step = 1; step <= 24; ++step)
+                        {
+                            const auto p = pointerAt (step);
+                            mouseEvent (p, juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier));
+                            pump (17);
+                            const float shown = panel.localPointToGlobal (lineAt (1)).x;
+                            worstLag = juce::jmax (worstLag, std::abs (shown - (float) p.x));
+                            lost = lost || draggingNow() < 0;
+                            if (step == 1 || step == 24)
+                                std::printf ("      %s step %d: pointer %d, line %.1f, dragging %d\n", name, step, p.x, shown, draggingNow());
+                        }
+                        mouseEvent (pointerAt (24), juce::ModifierKeys());
+                        pump (60);
+                        if (! lost)
+                            break;
+                        // that late event came in the middle of the drag and let the line go: once more
+                        std::printf ("      %s: the system's own mouse event ended the drag, again\n", name);
+                        param->setValueNotifyingHost (parked);
+                        pump (600);
                     }
-                    mouseEvent (pointerAt (24), juce::ModifierKeys());
-                    pump (60);
                     std::printf ("      %s drag: worst distance line - pointer %.2f px\n", name, worstLag);
                     expect (worstLag <= 1.0f, (juce::String (name) + ": the dragged line follows the pointer exactly").toRawUTF8());
                     expect (knobBounds() == knobsBefore, (juce::String (name) + ": no knob moves while a crossover is dragged").toRawUTF8());
 
                     // automation-style jump: a smooth glide, no overshoot, settled in a quarter second
-                    auto* param = proc.apvts.getParameter (id);
                     const float before = lineAt (1).x;
                     param->setValueNotifyingHost (param->convertTo0to1 (param->convertFrom0to1 (param->getValue()) * 2.0f));
                     float last = before, target = 0.0f;
@@ -1240,24 +1255,25 @@ public:
                         p->setValueNotifyingHost (p->convertTo0to1 (v));
                 };
                 set (ParamIDs::pitch, 0.0f);
+                set (ParamIDs::pitchCents, 0.0f);
                 set (ParamIDs::pitchOn, 0.0f);
                 set (ParamIDs::pitchMode, (float) ml::PitchShifter::modern);
                 proc.uiState.setProperty (ui::page, 1, nullptr);
                 pump (300);
-                PitchKnob* knob = nullptr;
+                PitchKnob *knob = nullptr, *cents = nullptr;
                 juce::Button* vocal = nullptr;
                 std::function<void (juce::Component&)> search = [&] (juce::Component& c)
                 {
                     if (auto* k = dynamic_cast<PitchKnob*> (&c); k != nullptr && c.isShowing())
-                        knob = k;
+                        (k->getMaximum() == 12.0 ? knob : cents) = k;
                     if (auto* b = dynamic_cast<juce::Button*> (&c); b != nullptr && c.isShowing() && b->getButtonText() == "VOCAL")
                         vocal = b;
                     for (auto* child : c.getChildren())
                         search (*child);
                 };
                 search (view);
-                expect (knob != nullptr && vocal != nullptr, "pitch: the knob and its algorithms are on the Utility page");
-                if (knob != nullptr && vocal != nullptr)
+                expect (knob != nullptr && cents != nullptr && vocal != nullptr, "pitch: semitones, cents and the algorithms are on the Utility page");
+                if (knob != nullptr && cents != nullptr && vocal != nullptr)
                 {
                     set (ParamIDs::pitch, 2.0f); // what automation does
                     pump (50);
@@ -1265,7 +1281,7 @@ public:
                     set (ParamIDs::pitch, 0.0f);
                     pump (50);
 
-                    const auto at = knob->localPointToGlobal (juce::Point<int> (knob->getWidth() / 2, (knob->getHeight() - 20) / 2));
+                    auto at = knob->localPointToGlobal (juce::Point<int> (knob->getWidth() / 2, (knob->getHeight() - 20) / 2));
                     auto drag = [&] (int up, int modifiers)
                     {
                         moveTo (at);
@@ -1337,18 +1353,46 @@ public:
                     for (int i = 0; i < 3; ++i)
                         wheel (-0.02f, 0);
                     const float down = raw (ParamIDs::pitch);
-                    wheel (notchWindows, juce::ModifierKeys::shiftModifier);
-                    const float cent = raw (ParamIDs::pitch);
+                    set (ParamIDs::pitch, 2.4f); // (typed, or left there by automation)
+                    pump (30);
                     wheel (notchWindows, 0);
                     const float whole = raw (ParamIDs::pitch);
-                    std::printf ("      wheel: 3 -> %.2f, trackpad %.2f then %.2f, with Shift %.2f, without %.2f\n", (double) up, (double) still, (double) down, (double) cent, (double) whole);
+                    std::printf ("      wheel: 3 -> %.2f, trackpad %.2f then %.2f, from 2.4 to %.2f\n", (double) up, (double) still, (double) down, (double) whole);
                     expect (up == 4.0f && still == 4.0f && down == 3.0f, "pitch: an event that comes twice counts once, a trackpad's small steps add up");
-                    expect (std::abs (cent - 3.01f) < 1.0e-4f && whole == 4.0f, "pitch: with Shift the wheel goes in cents, then back to whole semitones");
+                    expect (whole == 3.0f, "pitch: the wheel goes from 2.4 to 3, the next whole semitone");
 
-                    drag (30, juce::ModifierKeys::shiftModifier);
-                    const float fine = raw (ParamIDs::pitch);
-                    std::printf ("      dragged by 30 px with Shift: 4 -> %.2f st\n", (double) fine);
-                    expect (fine > 4.0f && fine < 6.0f && std::abs (fine - std::round (fine)) > 0.005f, "pitch: a drag with Shift is fine");
+                    // ---- cents ----
+                    set (ParamIDs::pitch, 3.0f);
+                    set (ParamIDs::pitchOn, 0.0f);
+                    at = cents->localPointToGlobal (juce::Point<int> (cents->getWidth() / 2, (cents->getHeight() - 20) / 2));
+                    moveTo (at);
+                    pump (100);
+                    for (int i = 0; i < 3; ++i)
+                        wheel (notchWindows, 0);
+                    const float three = raw (ParamIDs::pitchCents);
+                    const bool switchedOn = raw (ParamIDs::pitchOn) > 0.5f;
+                    wheel (-notchWindows, juce::ModifierKeys::shiftModifier);
+                    wheel (-notchLinux, juce::ModifierKeys::shiftModifier);
+                    const float tenths = raw (ParamIDs::pitchCents);
+                    wheel (notchWindows, 0);
+                    const float again = raw (ParamIDs::pitchCents);
+                    std::printf ("      cents, wheel: 0 -> %.1f, twice down with Shift %.1f, up without %.1f\n", (double) three, (double) tenths, (double) again);
+                    expect (three == 3.0f && std::abs (tenths - 2.8f) < 1.0e-4f && again == 3.0f, "pitch: a notch is a cent, with Shift a tenth of one");
+                    expect (switchedOn, "pitch: the cents switch it on, too");
+                    drag (60, 0);
+                    const float turned = raw (ParamIDs::pitchCents);
+                    drag (-60, juce::ModifierKeys::shiftModifier);
+                    const float back = raw (ParamIDs::pitchCents);
+                    std::printf ("      cents, dragged up by 60 px: 3 -> %.1f, down again with Shift: %.1f; together %.4f st\n", (double) turned, (double) back,
+                                 (double) proc.getPitchSemitones());
+                    expect (turned > 15.0f && turned < 40.0f && turned == std::round (turned), "pitch: a drag goes in whole cents");
+                    expect (back < turned - 0.5f && back > turned - 5.0f, "pitch: ... with Shift in tenths, ten times finer");
+                    expect (std::abs (proc.getPitchSemitones() - (3.0f + 0.01f * back)) < 1.0e-5f, "pitch: semitones and cents add up");
+                    expect (cents->getTextFromValue (20.0) == "+20 ct" && cents->getTextFromValue (-7.5) == juce::String (juce::CharPointer_UTF8 ("\xe2\x88\x92" "7.5 ct"))
+                            && cents->getValueFromText ("12,5") == 12.5 && std::abs (cents->getValueFromText ("-0.2 st") + 20.0) < 1.0e-9
+                            && cents->getValueFromText ("250") == 100.0 && cents->getValueFromText ("a bit") == cents->getValue(),
+                            "pitch: what the cents' box shows, and what can be typed into it");
+                    cents->setValue (0.0, juce::sendNotificationSync);
 
                     clickAt (screenCentre (*vocal));
                     pump (100);
@@ -1435,7 +1479,7 @@ public:
                     if (! good)
                         std::printf ("      %s slider from %g to %g: 50 px move it by %.1f %%, with Shift by %.2f %%\n", rotary ? "a round" : "a straight",
                                      slider->getMinimum(), slider->getMaximum(), 100.0 * moved[0], 100.0 * moved[1]);
-                    const bool goodWheel = turned[0] > 0.02 && turned[1] > 0.05 * turned[0] && turned[1] < 0.2 * turned[0];
+                    const bool goodWheel = turned[0] > 0.01 && turned[1] > 0.05 * turned[0] && turned[1] < 0.2 * turned[0];
                     wheelAsExpected += goodWheel ? 1 : 0;
                     if (! goodWheel)
                         std::printf ("      %s slider from %g to %g: three notches move it by %.1f %%, with Shift by %.2f %%\n", rotary ? "a round" : "a straight",

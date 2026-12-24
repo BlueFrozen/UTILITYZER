@@ -32,6 +32,7 @@ inline const juce::String bitDepth    { "bitDepthF" };  // 1 - 32 bits, continuo
 inline const juce::String dither      { "dither" };
 inline const juce::String utilBypass  { "utilBypass" };
 inline const juce::String pitch       { "pitch" };      // semitones
+inline const juce::String pitchCents  { "pitchCents" }; // added to them
 inline const juce::String pitchOn     { "pitchOn" };    // not automatable: it changes the plug-in's latency
 inline const juce::String pitchMode   { "pitchMode" };  // ml::PitchShifter::Mode
 inline const juce::String gain        { "gain" };
@@ -141,6 +142,8 @@ public:
     /** The delay PITCH adds while it is on, in ms (the host lines the tracks up). */
     static double pitchLatencyMs() noexcept                 { return 1000.0 * ml::PitchShifter::latencyFor (48000.0) / 48000.0; }
     bool isPitchOn() const noexcept                         { return pPitchOn->load() > 0.5f; }
+    /** Both knobs together: semitones and cents. */
+    float getPitchSemitones() const noexcept                { return pPitch->load() + 0.01f * pPitchCents->load(); }
     float getInputDc (int channel) const noexcept           { return utility.getInputDc (channel); }
     float getOutputDc (int channel) const noexcept          { return utility.getOutputDc (channel); }
     const ml::KeyDetector& getKeyDetector() const noexcept { return keyDetector; }
@@ -382,6 +385,7 @@ private:
     std::atomic<float>* pDither = nullptr;
     std::atomic<float>* pUtilBypass = nullptr;
     std::atomic<float>* pPitch = nullptr;
+    std::atomic<float>* pPitchCents = nullptr;
     std::atomic<float>* pPitchOn = nullptr;
     std::atomic<float>* pPitchMode = nullptr;
     std::atomic<float>* pGain = nullptr;

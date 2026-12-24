@@ -20,8 +20,9 @@ UTILITYZER 1.0.0 by AudioColor - getting started
    To judge your low end against real songs: Feedback panel > + REFERENCE, add 3-5 songs of your
    genre (a streaming link, an audio file, or a song played in your DAW), then pick them as the
    target, press RESET and play your mix from the start.
-   PITCH (Utility page) moves everything by up to 12 semitones; tempo and timing stay. While it is
-   on the plug-in needs 120 ms, which your DAW evens out for all tracks. Off, there is no delay.
+   PITCH (Utility page) moves everything by up to 12 semitones, and by cents for exact tuning; tempo
+   and timing stay. While it is on the plug-in needs 120 ms, which your DAW evens out for all tracks.
+   Off, there is no delay.
    Before you export: the file gets what you hear, except the A/B reference (exports always
    contain your master). Switch off LISTEN, solo / mute, the delta and the format preview unless
    you want them in the file.

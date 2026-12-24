@@ -96,11 +96,28 @@ inline std::optional<double> parseSemitones (const juce::String& text)
     return *v * (rest.startsWithIgnoreCase ("c") ? 0.01 : rest.startsWithIgnoreCase ("o") ? 12.0 : 1.0);
 }
 
-/** "+3", "0", "-2.50": whole semitones without decimals, anything else to the cent. */
+/** "+3", "0", "-2.50", "+0.125": whole semitones without decimals, anything else to the cent or its tenth. */
 inline juce::String semitonesToText (double semitones)
 {
-    const int cents = juce::roundToInt (100.0 * semitones);
-    const juce::String number = cents % 100 == 0 ? juce::String (std::abs (cents) / 100) : juce::String (std::abs (cents) / 100.0, 2);
-    return (cents > 0 ? "+" : cents < 0 ? "-" : "") + number;
+    const int tenths = juce::roundToInt (1000.0 * semitones), size = std::abs (tenths);
+    const juce::String number = size % 1000 == 0 ? juce::String (size / 1000) : juce::String (size / 1000.0, size % 10 == 0 ? 2 : 3);
+    return (tenths > 0 ? "+" : tenths < 0 ? "-" : "") + number;
+}
+
+/** A typed interval in cents: "20", "-7.5 ct", "0.2 st" (semitones), "1 oct". Nothing when the text holds no number. */
+inline std::optional<double> parseCents (const juce::String& text)
+{
+    juce::String rest;
+    const auto v = parseNumber (text, false, &rest);
+    if (! v.has_value())
+        return std::nullopt;
+    return *v * (rest.startsWithIgnoreCase ("s") ? 100.0 : rest.startsWithIgnoreCase ("o") ? 1200.0 : 1.0);
+}
+
+/** "+20", "0", "-7.5" */
+inline juce::String centsToText (double cents)
+{
+    const int tenths = juce::roundToInt (10.0 * cents), size = std::abs (tenths);
+    return (tenths > 0 ? "+" : tenths < 0 ? "-" : "") + (size % 10 == 0 ? juce::String (size / 10) : juce::String (size / 10.0, 1));
 }
 } // namespace ml

@@ -1156,7 +1156,7 @@ void stateReplacesEverything()
         auto xml = juce::AudioProcessor::getXmlFromBinary (mb.getData(), (int) mb.getSize());
         auto* params = xml->getChildByName ("PARAMS");
         const juce::StringArray unknown { ParamIDs::inputGain, ParamIDs::phaseRotate, ParamIDs::widthSolo (1), ParamIDs::ditherShape,
-                                          ParamIDs::pitch, ParamIDs::pitchOn, ParamIDs::pitchMode };
+                                          ParamIDs::pitch, ParamIDs::pitchCents, ParamIDs::pitchOn, ParamIDs::pitchMode };
         for (auto* p = params->getFirstChildElement(); p != nullptr;)
         {
             auto* next = p->getNextElement();
@@ -1172,6 +1172,7 @@ void stateReplacesEverything()
         setParam (used, ParamIDs::widthSolo (1), 1.0f);
         setParam (used, ParamIDs::ditherShape, 3.0f);
         setParam (used, ParamIDs::pitch, -3.0f);
+        setParam (used, ParamIDs::pitchCents, 12.5f);
         setParam (used, ParamIDs::pitchOn, 1.0f);
         setParam (used, ParamIDs::pitchMode, 0.0f);
         setParam (used, ParamIDs::gain, -5.0f); // (this one is in the state)
@@ -1277,6 +1278,7 @@ void pitch()
         {
             AudioColorProcessor p;
             setParam (p, ParamIDs::pitch, -4.0f);
+            setParam (p, ParamIDs::pitchCents, 25.0f);
             setParam (p, ParamIDs::pitchOn, 1.0f);
             setParam (p, ParamIDs::pitchMode, (float) ml::PitchShifter::beats);
             p.getStateInformation (state);
@@ -1287,8 +1289,9 @@ void pitch()
         p.prepareToPlay (fs, 512);
         const int latency = p.getLatencySamples();
         const auto raw = [&p] (const juce::String& id) { return p.apvts.getRawParameterValue (id)->load(); };
-        check (raw (ParamIDs::pitch) == -4.0f && raw (ParamIDs::pitchOn) > 0.5f && (int) raw (ParamIDs::pitchMode) == ml::PitchShifter::beats && latency == 5760,
-               juce::String::formatted ("PITCH in a session: %.0f st, on, algorithm %d, latency %d right after loading", (double) raw (ParamIDs::pitch),
+        check (raw (ParamIDs::pitch) == -4.0f && raw (ParamIDs::pitchCents) == 25.0f && raw (ParamIDs::pitchOn) > 0.5f
+                   && (int) raw (ParamIDs::pitchMode) == ml::PitchShifter::beats && latency == 5760,
+               juce::String::formatted ("PITCH in a session: %.0f st %+.0f ct, on, algorithm %d, latency %d right after loading", (double) raw (ParamIDs::pitch), (double) raw (ParamIDs::pitchCents),
                                         (int) raw (ParamIDs::pitchMode), latency));
         auto l = tone (fs, 0.6, { { 500.0, 0.25 } }), r = l;
         juce::AudioBuffer<float> buf (2, 512);
@@ -1313,7 +1316,7 @@ void pitch()
         const int back = running.getLatencySamples();
         check (before == 0 && after == 5760 && back == 0,
                juce::String::formatted ("... loaded into a running plug-in, the latency is right at once: %d, %d with PITCH, %d without", before, after, back));
-        const double wanted = 500.0 * std::pow (2.0, -4.0 / 12.0);
+        const double wanted = 500.0 * std::pow (2.0, -3.75 / 12.0); // semitones and cents together
         const double first = toneDb (l.data() + delay + 1200, 4800, wanted, fs), dry = toneDb (l.data() + delay + 1200, 4800, 500.0, fs);
         check (first > -12.6 && dry < -45.0, juce::String::formatted ("... and the first notes are already shifted (%.1f dB at the new pitch, %.0f dB at the old one)", first, dry));
     }

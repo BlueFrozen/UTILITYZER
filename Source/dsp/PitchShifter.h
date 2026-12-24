@@ -58,7 +58,7 @@ inline float dot (const float* a, const float* b, int n) noexcept
 class ReadKernel
 {
 public:
-    static constexpr int taps = 32, before = 15, places = 128, speeds = 13;
+    static constexpr int taps = 32, before = 15, places = 128, speeds = 14;
 
     /** Built once, by the first prepare() - never on the audio thread. */
     static const ReadKernel& get()
@@ -67,7 +67,7 @@ public:
         return kernel;
     }
 
-    /** The table for a speed of up to 2 (up to 1: the full bandwidth). */
+    /** The table for a speed of up to 13 semitones (up to 1: the full bandwidth). */
     const float* tableFor (double speed) const noexcept
     {
         const int s = speed <= 1.0 ? 0 : juce::jlimit (0, speeds - 1, (int) std::ceil (12.0 * std::log2 (speed) - 1.0e-6));
@@ -496,7 +496,7 @@ private:
 };
 
 //==============================================================================
-/** The knob over time, in step with the input: one value (in cents) per short slot of the song. */
+/** The pitch over time, in step with the input: one value (in tenths of a cent) per short slot of the song. */
 class Amounts
 {
 public:
@@ -515,16 +515,16 @@ public:
         lastMove = -1;
     }
 
-    void write (int64_t from, int n, int cents) noexcept
+    void write (int64_t from, int n, int tenths) noexcept
     {
-        if (cents != 0)
+        if (tenths != 0)
             lastMove = from + n - 1;
         for (auto s = from / slot; s <= (from + n - 1) / slot; ++s)
-            values[(size_t) s & (values.size() - 1)] = cents;
+            values[(size_t) s & (values.size() - 1)] = tenths;
     }
 
     int at (int64_t t) const noexcept          { return values[(size_t) (juce::jmax ((int64_t) 0, t) / slot) & (values.size() - 1)]; }
-    double speedAt (int64_t t) const noexcept  { return std::pow (2.0, at (t) / 1200.0); }
+    double speedAt (int64_t t) const noexcept  { return std::pow (2.0, at (t) / 12000.0); }
 
     /** Is the knob at 0 from here to there (up to what has come in)? */
     bool isZero (int64_t from, int64_t to) const noexcept
@@ -902,8 +902,11 @@ private:
             after += g * g * power[i];
         }
         const float lowest = after < 0.1 * before ? -1.15f : -6.0f, highest = after > 6.0 * before ? 0.9f : 4.15f;
+        // An octave up, half as many harmonics carry the same formants (and the breath is spread over twice the
+        // width): each gets 3 dB more, or a voice would sink into the mix as it goes up
+        const auto density = (float) std::sqrt (speed);
         for (int k = 0; k < top; ++k)
-            gain[(size_t) k] *= std::exp (juce::jlimit (lowest, highest, level[(size_t) k]));
+            gain[(size_t) k] *= density * std::exp (juce::jlimit (lowest, highest, level[(size_t) k]));
     }
 
     /** One angle per peak, for the whole region around it (the lower half of the bins, then the rest). */
@@ -1381,12 +1384,12 @@ class PitchShifter
 {
 public:
     enum Mode { vocal = 0, melody, modern, classic, beats, sampler, numModes };
-    static constexpr float maxSemitones = 12.0f;
+    static constexpr float maxSemitones = 12.0f, maxCents = 100.0f; // of its two knobs; together they reach 13 semitones
 
     struct Settings
     {
         bool on = false;
-        float semitones = 0.0f;
+        float semitones = 0.0f; // both knobs together, taken to a tenth of a cent
         int mode = modern;
         bool bypass = false; // the delay stays, the pitch doesn't
     };
@@ -1452,7 +1455,8 @@ public:
     void process (float* left, float* right, int n, const Settings& s, float* referenceL = nullptr, float* referenceR = nullptr) noexcept
     {
         startOn = s.on; // (a reset in between keeps the switch where it is)
-        const int cents = std::isfinite (s.semitones) ? juce::roundToInt (100.0f * juce::jlimit (-maxSemitones, maxSemitones, s.semitones)) : 0;
+        constexpr float most = maxSemitones + 0.01f * maxCents;
+        const int tenths = std::isfinite (s.semitones) ? juce::roundToInt (1000.0f * juce::jlimit (-most, most, s.semitones)) : 0;
         for (int start = 0; start < n; start += chunk)
         {
             const int m = juce::jmin (chunk, n - start);
@@ -1460,7 +1464,7 @@ public:
             float* r = right != nullptr ? right + start : nullptr;
             const auto from = input.position();
             input.push (l, r, m);
-            amounts.write (from, m, cents);
+            amounts.write (from, m, tenths);
 
             if (! s.on && onMix <= 0.0f) // off: the input, as it is
             {

@@ -168,7 +168,7 @@ static void tones()
     for (int mode : { (int) Shifter::melody, (int) Shifter::modern, (int) Shifter::classic, (int) Shifter::beats, (int) Shifter::vocal })
     {
         double worstCents = 0.0, worstLevel = 0.0, quietest = 0.0, loudest = 0.0;
-        for (float st : { -12.0f, -5.0f, -0.37f, 3.0f, 7.0f, 12.0f })
+        for (float st : { -13.0f, -12.0f, -5.0f, -0.37f, 0.125f, 3.0f, 7.0f, 12.0f, 13.0f }) // (13: both knobs at the top)
             for (double hz : { 55.0, 110.0, 220.0, 246.94, 440.0, 1000.0, 5000.0 })
             {
                 if (mode == Shifter::vocal && (hz < 80.0 || hz > 900.0))
@@ -186,12 +186,131 @@ static void tones()
                 loudest = juce::jmax (loudest, level);
             }
         const auto name = juce::String ("Pitch ") + Shifter::modeName (mode);
-        near ((name + ": tones from 55 Hz to 5 kHz at -12 to +12 st: the pitch (cents)").toRawUTF8(), worstCents, 0.0, 0.5);
+        near ((name + ": tones from 55 Hz to 5 kHz at -13 to +13 st: the pitch (cents)").toRawUTF8(), worstCents, 0.0, 0.5);
         if (mode == Shifter::vocal) // it gives a tone the level the voice has there: never far off, though
             check (quietest > -11.0 && loudest < 1.0, (name + ": a lone tone neither vanishes nor jumps (dB)").toRawUTF8(), quietest, 0.0, 11.0);
         else
             near ((name + ": ... and their level (dB)").toRawUTF8(), worstLevel, 0.0, 0.15);
     }
+}
+
+/** The knobs go in tenths of a cent: so does the pitch. */
+static void precision()
+{
+    constexpr double fs = 48000.0;
+    double worst = 0.0;
+    for (int mode : { (int) Shifter::melody, (int) Shifter::modern, (int) Shifter::classic, (int) Shifter::beats })
+        for (float st : { 0.001f, -0.002f, 0.017f, -0.318f, 4.499f })
+        {
+            Render r;
+            r.mode = mode;
+            r.semitones = [st] (int64_t) { return st; };
+            const auto t = findTone (render (r, sine (fs, 2.3, 440.0)), 28800, 72000, 440.0 * std::pow (2.0, st / 12.0), fs);
+            worst = juce::jmax (worst, std::abs (cents (t.hz, 440.0) - 100.0 * st));
+        }
+    near ("Pitch: a tenth of a cent is a tenth of a cent (cents off)", worst, 0.0, 0.04);
+}
+
+/** VOCAL: a sung vowel keeps its formants (what makes it that vowel, and that voice) and its loudness. */
+static void voices()
+{
+    constexpr double fs = 48000.0;
+    // the level of a harmonic by its frequency: the formants of an "a", falling towards the highs
+    auto formants = [] (double hz)
+    {
+        double sum = 0.0;
+        for (auto [centre, width, level] : { std::array<double, 3> { 730.0, 90.0, 1.0 }, { 1090.0, 110.0, 0.7 }, { 2440.0, 170.0, 0.35 }, { 3400.0, 250.0, 0.2 } })
+            sum += level / std::sqrt (1.0 + std::pow ((hz - centre) / width, 2.0));
+        return 0.05 * sum / (1.0 + hz / 1500.0);
+    };
+    auto sing = [&formants] (double pitch)
+    {
+        Samples x ((size_t) (2.5 * fs));
+        double phase = 0.0;
+        for (size_t i = 0; i < x.size(); ++i)
+        {
+            const double f0 = pitch * std::pow (2.0, 0.3 / 12.0 * std::sin (2.0 * ml::pi * 5.0 * (double) i / fs)); // vibrato
+            phase += 2.0 * ml::pi * f0 / fs;
+            double sum = 0.0;
+            for (int k = 1; k * f0 < 8000.0; ++k)
+                sum += formants (k * f0) * std::sin (k * phase);
+            x[i] = (float) sum;
+        }
+        return x;
+    };
+    // the level in bands of a third of an octave from 250 Hz to 4 kHz, and over everything
+    constexpr int size = 8192;
+    auto bands = [] (const Samples& x, double& total)
+    {
+        ml::RealFft fft;
+        fft.prepare (size);
+        std::vector<double> power ((size_t) size / 2 + 1, 0.0);
+        Samples part ((size_t) size), re (power.size()), im (power.size());
+        for (size_t at = 24000; at + (size_t) size <= x.size(); at += (size_t) size / 2)
+        {
+            for (size_t i = 0; i < part.size(); ++i)
+                part[i] = x[at + i] * (float) (0.5 - 0.5 * std::cos (2.0 * ml::pi * (double) i / size));
+            fft.forward (part.data(), re.data(), im.data());
+            for (size_t k = 0; k < power.size(); ++k)
+                power[k] += (double) re[k] * re[k] + (double) im[k] * im[k];
+        }
+        std::vector<double> levels;
+        for (double hz = 250.0; hz < 4000.0; hz *= std::pow (2.0, 1.0 / 3.0))
+        {
+            double sum = 1.0e-12;
+            for (auto k = (size_t) (hz * size / fs); k < (size_t) (hz * std::pow (2.0, 1.0 / 3.0) * size / fs); ++k)
+                sum += power[k];
+            levels.push_back (10.0 * std::log10 (sum));
+        }
+        total = 0.0;
+        for (auto p : power)
+            total += p;
+        total = 10.0 * std::log10 (total);
+        return levels;
+    };
+
+    double worstShape = 0.0, worstLevel = 0.0, modern = 100.0;
+    for (double pitch : { 110.0, 220.0 })
+    {
+        const auto x = sing (pitch);
+        double before = 0.0;
+        bands (x, before);
+        for (float st : { -7.0f, -4.0f, 3.0f, 7.0f })
+        {
+            double ignored = 0.0;
+            const auto ideal = bands (sing (pitch * std::pow (2.0, st / 12.0)), ignored); // somebody singing that note
+            for (int mode : { (int) Shifter::vocal, (int) Shifter::modern })
+            {
+                Render r;
+                r.mode = mode;
+                r.semitones = [st] (int64_t) { return st; };
+                double after = 0.0;
+                const auto got = bands (render (r, x), after);
+                double mean = 0.0, error = 0.0;
+                for (size_t b = 0; b < got.size(); ++b)
+                    mean += (got[b] - ideal[b]) / (double) got.size();
+                for (size_t b = 0; b < got.size(); ++b)
+                    error += std::pow (got[b] - ideal[b] - mean, 2.0) / (double) got.size();
+                error = std::sqrt (error);
+                const bool dense = pitch < 150.0; // (the harmonics of a high voice are too far apart to measure formants with)
+                if (mode == Shifter::vocal)
+                {
+                    if (dense)
+                        worstShape = juce::jmax (worstShape, error);
+                    if (std::abs (after - before) > std::abs (worstLevel))
+                        worstLevel = after - before;
+                }
+                else if (dense)
+                {
+                    modern = juce::jmin (modern, error);
+                }
+            }
+        }
+    }
+    check (worstShape < 1.8 && worstShape < 0.7 * modern,
+           ("Pitch Vocal: the formants stay (dB off in thirds of an octave; Modern, which moves them: " + juce::String (modern, 1) + " or more)").toRawUTF8(),
+           worstShape, 0.0, 1.8);
+    near ("Pitch Vocal: a voice stays as loud, -7 to +7 st (dB)", worstLevel, 0.0, 0.5);
 }
 
 /** Hits are found to the sample - also under a chord, and very quiet ones - and nothing else is one. */
@@ -562,11 +681,23 @@ static void typedValues()
         }
     if (ml::parseSemitones ("up").has_value())
         ++wrong;
-    for (auto [v, t] : { std::pair<double, const char*> { 3.0, "+3" }, { 0.0, "0" }, { -2.5, "-2.50" }, { 0.004, "0" }, { -12.0, "-12" }, { 0.07, "+0.07" } })
+    for (auto [v, t] : { std::pair<double, const char*> { 3.0, "+3" }, { 0.0, "0" }, { -2.5, "-2.50" }, { 0.0004, "0" }, { -12.0, "-12" }, { 0.07, "+0.07" }, { 3.201, "+3.201" } })
         if (ml::semitonesToText (v) != t)
         {
             ++wrong;
             std::printf ("      %.3f shows as '%s'\n", v, ml::semitonesToText (v).toRawUTF8());
+        }
+    for (auto [typed, value] : { std::pair<const char*, double> { "20", 20.0 }, { "-7,5 ct", -7.5 }, { "0.2 st", 20.0 }, { "+31.8 cents", 31.8 } })
+        if (std::abs (ml::parseCents (typed).value_or (999.0) - value) > 1.0e-9)
+        {
+            ++wrong;
+            std::printf ("      '%s' reads as %.3f cents\n", typed, ml::parseCents (typed).value_or (999.0));
+        }
+    for (auto [v, t] : { std::pair<double, const char*> { 20.0, "+20" }, { 0.0, "0" }, { -7.5, "-7.5" }, { 0.04, "0" }, { -100.0, "-100" } })
+        if (ml::centsToText (v) != t)
+        {
+            ++wrong;
+            std::printf ("      %.3f cents show as '%s'\n", v, ml::centsToText (v).toRawUTF8());
         }
     check (wrong == 0, "Pitch: typed semitones, cents and octaves, and how they are shown", wrong, 0, 0);
 }
@@ -597,6 +728,8 @@ static void run()
     transform();
     offAndZero();
     tones();
+    precision();
+    voices();
     hitFinder();
     hits();
     blocksAndChannels();

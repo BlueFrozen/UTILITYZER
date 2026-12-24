@@ -236,10 +236,10 @@ Why: the ear prefers louder, so any change that makes things louder sounds "bett
 { "utility.pitch", "Pitch", R"(Moves everything up or down by up to 12 semitones (an octave). Tempo, length and timing stay.
 
 ## Using it
-Turn the knob: PITCH switches itself on. It moves in whole semitones, the way a key changes; hold Shift for cents (hundredths of a semitone), or type a value such as -3, 0.5 or 20 ct. Double-click goes back to 0. The SCALE panel on the analyzer page shows the key you end up in.
+Turn a knob: PITCH switches itself on. SEMITONES moves in whole steps, the way a key changes. CENTS adds hundredths of a semitone, up to a whole one either way: one cent at a time, a tenth of one with Shift held. Type an exact value into either box (-3, or -31.8 for 432 Hz tuning). Double-click goes back to 0. The line above the knobs shows both together, and the SCALE panel on the analyzer page the key and the tuning you end up in.
 
 ## Which algorithm?
-VOCAL is for a voice on its own. Its formants - the resonances of the mouth and throat that make a voice sound like that person - stay where they are, so there is no chipmunk and no monster.
+VOCAL is for a voice on its own. Its formants - the resonances of the mouth and throat that make a voice sound like that person - stay where they are, so there is no chipmunk and no monster, and it stays as loud as it was.
 MELODY is for chords, keys, pads and strings: the cleanest notes.
 MODERN is for a whole beat or a finished master, everything at once.
 CLASSIC works the way the first digital pitch shifters did, with splices. Very punchy; best on basses and single notes, a little rough on chords.
@@ -252,12 +252,12 @@ MODERN, MELODY, VOCAL and BEATS are phase vocoders. Short overlapping grains of 
 What usually suffers is the attack of a drum: spread over a whole window it turns soft. So a detector looks for every hit ahead of time, and around each one the grains are lined up to play it exactly at its own moment, untouched. Whatever has to be repeated or left out comes from between the hits.
 
 ## Latency
-Seeing the hits ahead takes time: while PITCH is on, the plug-in is 120 ms behind its input - always the same, whatever the knob and the algorithm say. Your DAW is told and shifts the other tracks to match, so an export is in sync to the sample; only live playing through the plug-in feels the delay. Switching PITCH on or off can make some DAWs hiccup once. With PITCH off there is no delay, and with it on and the knob at 0 the sound is the input, bit for bit.
+Seeing the hits ahead takes time: while PITCH is on, the plug-in is 120 ms behind its input - always the same, whatever the knobs and the algorithm say. Your DAW is told and shifts the other tracks to match, so an export is in sync to the sample; only live playing through the plug-in feels the delay. Switching PITCH on or off can make some DAWs hiccup once. With PITCH off there is no delay, and with it on and both knobs at 0 the sound is the input, bit for bit.
 
 ## Tips
 Small moves sound best: up to about 3 semitones is close to invisible, an octave always leaves traces. A higher pitch can raise the peaks, so check the true peak after it.
 
-The knob can be automated. DAWs that send automation together with the audio, the way VST3 means it, let you hear a change exactly where you drew it. A few send it when the audio comes out of the plug-in (Ardour does): there you hear it 120 ms later.)" },
+Both knobs can be automated. DAWs that send automation together with the audio, the way VST3 means it, let you hear a change exactly where you drew it. A few send it when the audio comes out of the plug-in (Ardour does): there you hear it 120 ms later.)" },
 
 { "utility.polarity", "Polarity", R"(Multiplies a channel by -1: every sample keeps its size and changes sign.
 

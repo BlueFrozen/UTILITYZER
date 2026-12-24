@@ -14,40 +14,27 @@ juce::NormalisableRange<float> logRange (float lo, float hi)
     return r;
 }
 
-/** The gain knobs: -24 to +24 dB in steps of 0.1 dB, each step exactly the number it says. JUCE counts the
-    steps from the start of the range, and where a multiply-add is one operation (Apple Silicon) 0 dB came
+/** A knob from -limit to +limit with so many steps to a unit, each step exactly the number it says. JUCE counts
+    the steps from the start of the range, and where a multiply-add is one operation (Apple Silicon) 0 dB came
     out as 0.0000004 dB. */
-juce::NormalisableRange<float> gainRange()
+juce::NormalisableRange<float> exactRange (float limit, float stepsPerUnit)
 {
     juce::NormalisableRange<float> r (
-        -24.0f, 24.0f,
+        -limit, limit,
         [] (float start, float end, float t) { return start + (end - start) * t; },
         [] (float start, float end, float v) { return (v - start) / (end - start); },
-        [] (float start, float end, float v)
+        [stepsPerUnit] (float start, float end, float v)
         {
-            const float tenths = std::round (juce::jlimit (start, end, v) * 10.0f);
-            return tenths == 0.0f ? 0.0f : tenths / 10.0f; // (never -0)
+            const float steps = std::round (juce::jlimit (start, end, v) * stepsPerUnit);
+            return steps == 0.0f ? 0.0f : steps / stepsPerUnit; // (never -0)
         });
-    r.interval = 0.1f; // the step of the mouse wheel and the arrow keys
+    r.interval = 1.0f / stepsPerUnit; // the step of the mouse wheel and the arrow keys
     return r;
 }
 
-/** The pitch knob: -12 to +12 semitones in cents, whole semitones exactly whole (see gainRange). */
-juce::NormalisableRange<float> pitchRange()
-{
-    constexpr float octave = ml::PitchShifter::maxSemitones;
-    juce::NormalisableRange<float> r (
-        -octave, octave,
-        [] (float start, float end, float t) { return start + (end - start) * t; },
-        [] (float start, float end, float v) { return (v - start) / (end - start); },
-        [] (float start, float end, float v)
-        {
-            const float cents = std::round (juce::jlimit (start, end, v) * 100.0f);
-            return cents == 0.0f ? 0.0f : cents / 100.0f; // (never -0)
-        });
-    r.interval = 0.01f;
-    return r;
-}
+juce::NormalisableRange<float> gainRange()  { return exactRange (24.0f, 10.0f); }
+juce::NormalisableRange<float> pitchRange() { return exactRange (ml::PitchShifter::maxSemitones, 100.0f); } // (whole ones by hand, glides by automation)
+juce::NormalisableRange<float> centsRange() { return exactRange (ml::PitchShifter::maxCents, 10.0f); }
 
 juce::String hzToText (float v, int)
 {
@@ -96,6 +83,7 @@ AudioColorProcessor::AudioColorProcessor()
     pDither     = apvts.getRawParameterValue (ParamIDs::dither);
     pUtilBypass = apvts.getRawParameterValue (ParamIDs::utilBypass);
     pPitch      = apvts.getRawParameterValue (ParamIDs::pitch);
+    pPitchCents = apvts.getRawParameterValue (ParamIDs::pitchCents);
     pPitchOn    = apvts.getRawParameterValue (ParamIDs::pitchOn);
     pPitchMode  = apvts.getRawParameterValue (ParamIDs::pitchMode);
     pGain       = apvts.getRawParameterValue (ParamIDs::gain);
@@ -356,6 +344,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout AudioColorProcessor::createL
                                                        AudioParameterFloatAttributes().withLabel ("st")
                                                            .withStringFromValueFunction ([] (float v, int) { return ml::semitonesToText (v); })
                                                            .withValueFromStringFunction ([] (const String& t) { return (float) ml::parseSemitones (t).value_or (0.0); })));
+    layout.add (std::make_unique<AudioParameterFloat> (ParameterID { ParamIDs::pitchCents, 1 }, "Pitch Cents", centsRange(), 0.0f,
+                                                       AudioParameterFloatAttributes().withLabel ("ct")
+                                                           .withStringFromValueFunction ([] (float v, int) { return ml::centsToText (v); })
+                                                           .withValueFromStringFunction ([] (const String& t) { return (float) ml::parseCents (t).value_or (0.0); })));
     // (switching it changes the latency, and the host stops and starts the plug-in for that: nothing to automate)
     layout.add (std::make_unique<AudioParameterBool> (ParameterID { ParamIDs::pitchOn, 1 }, "Pitch On", false,
                                                       AudioParameterBoolAttributes().withAutomatable (false)));
@@ -958,7 +950,7 @@ ml::PitchShifter::Settings AudioColorProcessor::readPitchSettings() const noexce
 {
     ml::PitchShifter::Settings s;
     s.on = pPitchOn->load() > 0.5f;
-    s.semitones = pPitch->load();
+    s.semitones = getPitchSemitones();
     s.mode = (int) pPitchMode->load();
     return s;
 }

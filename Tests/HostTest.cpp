@@ -172,8 +172,8 @@ int main (int argc, char** argv)
             { "Delta", 1.0f / 7.0f, "Delta: DC" }, { "Delta", 2.0f / 7.0f, "Delta: polarity" }, { "Delta", 3.0f / 7.0f, "Delta: phase" },
             { "Delta", 4.0f / 7.0f, "Delta: width" }, { "Delta", 5.0f / 7.0f, "Delta: gain" },
             { "Utility Bypass", 1.0f, "Utility bypassed" }, { "Utility Bypass", 0.0f, "Utility back on" },
-            { "Pitch On", 1.0f, "Pitch on at 0" }, { "Pitch", 0.625f, "Pitch +3" }, { "Pitch Algorithm", 0.0f, "Vocal" }, { "Pitch Algorithm", 0.2f, "Melody" },
-            { "Pitch", 0.0f, "Pitch -12" }, { "Pitch Algorithm", 0.6f, "Classic" }, { "Pitch Algorithm", 0.8f, "Beats" }, { "Pitch", 1.0f, "Pitch +12" },
+            { "Pitch On", 1.0f, "Pitch on at 0" }, { "Pitch", 0.625f, "Pitch +3" }, { "Pitch Cents", 0.6f, "... and +20 cents" }, { "Pitch Algorithm", 0.0f, "Vocal" }, { "Pitch Algorithm", 0.2f, "Melody" },
+            { "Pitch", 0.0f, "Pitch -12" }, { "Pitch Algorithm", 0.6f, "Classic" }, { "Pitch Algorithm", 0.8f, "Beats" }, { "Pitch", 1.0f, "Pitch +12" }, { "Pitch Cents", 1.0f, "... and +100 cents" },
             { "Pitch Algorithm", 1.0f, "Sampler" }, { "Unity Gain", 0.0f, "Pitch without unity gain" }, { "Pitch Algorithm", 0.4f, "Modern" },
         };
         bool allFinite = true;
@@ -193,6 +193,7 @@ int main (int argc, char** argv)
                             "Dither Shape", "Width Band 1 Mute", "Width Band 5 Mute", "Pitch On" })
             setParam (*plugin, name, 0.0f);
         setParam (*plugin, "Pitch", 0.5f);
+        setParam (*plugin, "Pitch Cents", 0.5f);
         setParam (*plugin, "DC Offset", 0.5f);
         setParam (*plugin, "Gain", 0.5f);
         setParam (*plugin, "Input Gain", 0.5f);

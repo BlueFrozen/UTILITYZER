@@ -25,8 +25,8 @@ if mode ~= "dry" then
 	local count = plugin:parameter_count ()
 	local index = {}
 	for i = 0, count - 1 do index[plugin:parameter_label (i)] = i end
-	-- Ardour hides what can't be automated: PITCH's switch, between its knob and its algorithm
-	index["Pitch On"] = index["Pitch"] + 1
+	-- Ardour hides what can't be automated: PITCH's switch, between its knobs and its algorithm
+	index["Pitch On"] = index["Pitch Cents"] + 1
 	local function set (name, value)
 		assert (index[name], "no parameter " .. name)
 		assert (ARDOUR.LuaAPI.set_processor_param (u, index[name], value), "not set: " .. name)
