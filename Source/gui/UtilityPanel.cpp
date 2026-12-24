@@ -56,17 +56,26 @@ juce::String dcText (double percent)
 
 void PitchKnob::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& details)
 {
-    if (! isEnabled() || e.mods.isAnyMouseButtonDown())
+    if (! isEnabled() || e.mods.isAnyMouseButtonDown() || e.eventTime == lastWheel) // (some systems send an event twice)
         return;
-    // one notch of a wheel is one step. Shift turns the wheel sideways on some systems
+    lastWheel = e.eventTime;
+    // Shift turns the wheel sideways on some systems
     const float delta = (std::abs (details.deltaX) > std::abs (details.deltaY) ? -details.deltaX : details.deltaY) * (details.isReversed ? -1.0f : 1.0f);
     if (delta * wheel < 0.0f)
         wheel = 0.0f; // the other way: at once
-    wheel += juce::jlimit (-1.0f, 1.0f, 4.0f * delta);
+    // One notch of a wheel is one step. JUCE makes 0.234 of it on Windows and 0.195 on Linux; trackpads and
+    // wheels without notches send small parts of that.
+    float travel = juce::jlimit (-1.0f, 1.0f, 5.2f * delta);
+   #if JUCE_MAC
+    if (! details.isSmooth) // a mouse on a Mac: one event per notch, and its size says how fast, down to 0.004
+        travel = delta > 0.0f ? 1.0f : delta < 0.0f ? -1.0f : 0.0f;
+   #endif
+    wheel += travel;
     const int steps = (int) wheel;
     if (steps == 0)
         return;
     wheel -= (float) steps;
+    hideTextBox (false); // a value typed but not entered yet counts
     const double now = getValue();
     const double next = isFine (e.mods) ? now + 0.01 * steps
                       : steps > 0 ? std::floor (now + 1.0e-6) + steps : std::ceil (now - 1.0e-6) + steps; // to whole semitones

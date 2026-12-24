@@ -474,12 +474,16 @@ int main (int argc, char** argv)
                 { "unity gain", { { "Unity Gain", 1.0f }, { "Input Gain", 0.75f } } },
                 { "delta: phase", { { "Phase Rotation", 0.25f }, { "Delta", 3.0f / 7.0f } } },
                 { "delta: bit depth", { { "Bit Depth Preview", 1.0f }, { "Dither", 1.0f }, { "Delta", 1.0f } } },
+                { "pitch -3, vocal", { { "Pitch On", 1.0f }, { "Pitch", 0.375f }, { "Pitch Algorithm", 0.0f } } },
+                { "pitch +3, modern", { { "Pitch On", 1.0f }, { "Pitch", 0.625f }, { "Pitch Algorithm", 0.4f } } },
+                { "pitch +7, classic, unity gain", { { "Pitch On", 1.0f }, { "Pitch", 0.791667f }, { "Pitch Algorithm", 0.6f }, { "Unity Gain", 1.0f } } },
             };
             const std::pair<const char*, float> neutral[] = {
                 { "Gain", 0.5f }, { "Phase Rotation", 0.0f }, { "DC Filter", 0.0f }, { "DC Offset", 0.5f }, { "Width Band 1", 0.5f },
                 { "Width Band 4", 0.5f }, { "Width Band 2 Solo", 0.0f }, { "Band 2 Solo", 0.0f }, { "Bass Listen", 0.0f }, { "Listen", 0.0f },
                 { "SRC Preview", 0.0f }, { "SRC Converter", 0.0f }, { "SRC Rate", 0.879079f }, { "Bit Depth Preview", 0.0f },
-                { "Dither", 0.0f }, { "Dither Shape", 0.0f }, { "Unity Gain", 0.0f }, { "Input Gain", 0.5f }, { "Delta", 0.0f } };
+                { "Dither", 0.0f }, { "Dither Shape", 0.0f }, { "Unity Gain", 0.0f }, { "Input Gain", 0.5f }, { "Delta", 0.0f },
+                { "Pitch On", 0.0f }, { "Pitch", 0.5f }, { "Pitch Algorithm", 0.4f } };
             juce::StringArray stuck;
             for (auto& c : cases)
             {

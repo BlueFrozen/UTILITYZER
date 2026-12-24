@@ -1139,10 +1139,14 @@ public:
                     float last = before, target = 0.0f;
                     bool monotonic = true;
                     std::vector<float> xs;
-                    for (int f = 0; f < 18; ++f)
+                    int refreshes = 0; // of the display meanwhile
                     {
-                        pump (16);
-                        xs.push_back (lineAt (1).x);
+                        const juce::VBlankAttachment count (&panel, [&refreshes] { ++refreshes; });
+                        for (int f = 0; f < 18; ++f)
+                        {
+                            pump (16);
+                            xs.push_back (lineAt (1).x);
+                        }
                     }
                     target = xs.back();
                     for (auto x : xs)
@@ -1156,13 +1160,10 @@ public:
                     // the glide advances on the display's frames: a headless machine (a CI runner's
                     // virtual display) may deliver only a few of them in these 0.3 s, and then the
                     // glide can't be seen frame by frame - only that it is monotonic and lands
-                    int drawn = 1;
-                    for (size_t k = 1; k < xs.size(); ++k)
-                        drawn += std::abs (xs[k] - xs[k - 1]) > 0.01f ? 1 : 0;
-                    const bool fewFrames = frames < 2 && drawn < 3;
+                    const bool fewFrames = refreshes < 8;
                     slowDisplay = slowDisplay || fewFrames;
-                    std::printf ("      %s glide: %.1f -> %.1f px, %d frames to settle%s\n", name, before, target, frames,
-                                 fewFrames ? " (this display delivered too few frames to see the glide itself)" : "");
+                    std::printf ("      %s glide: %.1f -> %.1f px, %d frames to settle, %d refreshes of the display%s\n", name, before, target, frames,
+                                 refreshes, fewFrames ? " (too few to see the glide itself)" : "");
                     expect (monotonic && target > before + 10.0f && (frames >= 2 || fewFrames) && frames <= 15,
                             (juce::String (name) + ": a jump glides there smoothly, without overshoot").toRawUTF8());
                 };
@@ -1266,7 +1267,7 @@ public:
                     expect (dragged >= 1.0f && dragged == std::round (dragged), "pitch: a drag goes in whole semitones");
                     expect (raw (ParamIDs::pitchOn) > 0.5f && proc.getLatencySamples() > 0, "pitch: turning the knob switches it on, and the host knows the delay");
 
-                    auto wheel = [&] (float delta, int modifiers)
+                    auto wheel = [&] (float delta, int modifiers, int times = 1)
                     {
                         juce::ModifierKeys::currentModifiers = juce::ModifierKeys (modifiers);
                         juce::MouseWheelDetails d;
@@ -1274,28 +1275,50 @@ public:
                         d.deltaY = delta;
                         d.isReversed = d.isInertial = false;
                         d.isSmooth = std::abs (delta) < 0.1f;
+                        const auto now = juce::Time::currentTimeMillis();
                         if (auto* peer = editor->getPeer())
-                            peer->handleMouseWheel (juce::MouseInputSource::InputSourceType::mouse, peer->globalToLocal (at.toFloat()), juce::Time::currentTimeMillis(), d);
+                            for (int i = 0; i < times; ++i)
+                                peer->handleMouseWheel (juce::MouseInputSource::InputSourceType::mouse, peer->globalToLocal (at.toFloat()), now, d);
                         juce::ModifierKeys::currentModifiers = juce::ModifierKeys();
                         pump (15);
                     };
-                    set (ParamIDs::pitch, 3.0f);
+                    // one notch, as JUCE reports it on Windows and on Linux
+                    constexpr float notchWindows = 60.0f / 256.0f, notchLinux = 50.0f / 256.0f;
+                    set (ParamIDs::pitch, 0.0f);
                     moveTo (at);
                     pump (50);
-                    wheel (0.25f, 0);
+                    juce::String notches;
+                    bool everyNotch = true;
+                    for (int i = 1; i <= 10; ++i)
+                    {
+                        wheel (notchWindows, 0);
+                        everyNotch = everyNotch && raw (ParamIDs::pitch) == (float) i;
+                        notches << raw (ParamIDs::pitch) << " ";
+                    }
+                    for (int i = 9; i >= 3; --i)
+                    {
+                        wheel (-notchLinux, 0);
+                        everyNotch = everyNotch && raw (ParamIDs::pitch) == (float) i;
+                        notches << raw (ParamIDs::pitch) << " ";
+                    }
+                    std::printf ("      wheel, notch by notch: %s\n", notches.toRawUTF8());
+                    expect (everyNotch, "pitch: every notch of the wheel is a semitone, on Windows and on Linux");
+                    set (ParamIDs::pitch, 3.0f);
+                    pump (30);
+                    wheel (notchWindows, 0, 2); // (some systems send an event twice)
                     const float up = raw (ParamIDs::pitch);
-                    for (int i = 0; i < 10; ++i)
-                        wheel (-0.02f, 0); // a trackpad: 0.8 of a notch
+                    for (int i = 0; i < 9; ++i)
+                        wheel (-0.02f, 0); // a trackpad: 0.9 of a notch
                     const float still = raw (ParamIDs::pitch);
                     for (int i = 0; i < 3; ++i)
                         wheel (-0.02f, 0);
                     const float down = raw (ParamIDs::pitch);
-                    wheel (0.25f, juce::ModifierKeys::shiftModifier);
+                    wheel (notchWindows, juce::ModifierKeys::shiftModifier);
                     const float cent = raw (ParamIDs::pitch);
-                    wheel (0.25f, 0);
+                    wheel (notchWindows, 0);
                     const float whole = raw (ParamIDs::pitch);
                     std::printf ("      wheel: 3 -> %.2f, trackpad %.2f then %.2f, with Shift %.2f, without %.2f\n", (double) up, (double) still, (double) down, (double) cent, (double) whole);
-                    expect (up == 4.0f && still == 4.0f && down == 3.0f, "pitch: a notch of the wheel is a semitone, a trackpad's small steps add up");
+                    expect (up == 4.0f && still == 4.0f && down == 3.0f, "pitch: an event that comes twice counts once, a trackpad's small steps add up");
                     expect (std::abs (cent - 3.01f) < 1.0e-4f && whole == 4.0f, "pitch: with Shift the wheel goes in cents, then back to whole semitones");
 
                     drag (30, juce::ModifierKeys::shiftModifier);
@@ -1329,12 +1352,12 @@ public:
                         collect (*child);
                 };
                 collect (view);
-                int asExpected = 0;
+                int asExpected = 0, wheelAsExpected = 0;
                 for (auto* slider : sliders)
                 {
                     const double before = slider->getValue(), middle = slider->proportionOfLengthToValue (0.5);
                     const bool rotary = slider->isRotary();
-                    double moved[2] {};
+                    double moved[2] {}, turned[2] {};
                     for (int fine = 0; fine < 2; ++fine)
                     {
                         slider->setValue (middle, juce::sendNotificationSync);
@@ -1361,6 +1384,24 @@ public:
                         moved[fine] = slider->valueToProportionOfLength (slider->getValue()) - start;
                         send (from.translated (rotary ? 0 : 50, rotary ? -50 : 0), juce::ModifierKeys());
                         pump (20);
+
+                        // ... and the wheel, three notches
+                        slider->setValue (middle, juce::sendNotificationSync);
+                        pump (20);
+                        const double wheelStart = slider->valueToProportionOfLength (slider->getValue());
+                        for (int i = 0; i < 3; ++i)
+                        {
+                            juce::MouseWheelDetails d;
+                            d.deltaX = 0.0f;
+                            d.deltaY = 60.0f / 256.0f;
+                            d.isReversed = d.isInertial = d.isSmooth = false;
+                            juce::ModifierKeys::currentModifiers = juce::ModifierKeys (fine == 1 ? juce::ModifierKeys::shiftModifier : 0);
+                            if (auto* peer = editor->getPeer())
+                                peer->handleMouseWheel (juce::MouseInputSource::InputSourceType::mouse, peer->globalToLocal (from.toFloat()), juce::Time::currentTimeMillis(), d);
+                            juce::ModifierKeys::currentModifiers = juce::ModifierKeys();
+                            pump (10);
+                        }
+                        turned[fine] = slider->valueToProportionOfLength (slider->getValue()) - wheelStart;
                     }
                     slider->setValue (before, juce::sendNotificationSync);
                     const bool good = moved[0] > 0.03 && moved[1] > 0.05 * moved[0] && moved[1] < 0.15 * moved[0];
@@ -1368,9 +1409,16 @@ public:
                     if (! good)
                         std::printf ("      %s slider from %g to %g: 50 px move it by %.1f %%, with Shift by %.2f %%\n", rotary ? "a round" : "a straight",
                                      slider->getMinimum(), slider->getMaximum(), 100.0 * moved[0], 100.0 * moved[1]);
+                    const bool goodWheel = turned[0] > 0.02 && turned[1] > 0.05 * turned[0] && turned[1] < 0.2 * turned[0];
+                    wheelAsExpected += goodWheel ? 1 : 0;
+                    if (! goodWheel)
+                        std::printf ("      %s slider from %g to %g: three notches move it by %.1f %%, with Shift by %.2f %%\n", rotary ? "a round" : "a straight",
+                                     slider->getMinimum(), slider->getMaximum(), 100.0 * turned[0], 100.0 * turned[1]);
                 }
                 expect (sliders.size() >= 9 && asExpected == (int) sliders.size(),
                         ("Shift moves every knob and slider of the page a tenth as far (" + juce::String (asExpected) + " of " + juce::String ((int) sliders.size()) + ")").toRawUTF8());
+                expect (wheelAsExpected == (int) sliders.size(),
+                        ("... with the wheel, too (" + juce::String (wheelAsExpected) + " of " + juce::String ((int) sliders.size()) + ")").toRawUTF8());
                 proc.uiState.setProperty (ui::page, 0, nullptr);
                 pump (200);
             }

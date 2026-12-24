@@ -1007,21 +1007,33 @@ void unusualRates()
         setParam (rig.proc, ParamIDs::srcOn, 1.0f);
         setParam (rig.proc, ParamIDs::srcRate, 192000.0f);
         setParam (rig.proc, ParamIDs::bitsOn, 1.0f);
-        auto l2 = tone (fs, 0.5, { { 100.0, 0.3 }, { 3000.0, 0.1 } }), r2 = l2;
-        rig.run (l2, r2);
-        double peak = 0.0;
-        bool finite = true;
-        for (size_t i = l2.size() / 2; i < l2.size(); ++i)
+        const auto runs = [&] (const juce::String& what)
         {
-            finite = finite && std::isfinite (l2[i]) && std::isfinite (r2[i]);
-            peak = juce::jmax (peak, (double) std::abs (l2[i]));
+            auto l2 = tone (fs, 0.5, { { 100.0, 0.3 }, { 3000.0, 0.1 } }), r2 = l2;
+            rig.run (l2, r2);
+            double peak = 0.0;
+            bool finite = true;
+            for (size_t i = l2.size() / 2; i < l2.size(); ++i)
+            {
+                finite = finite && std::isfinite (l2[i]) && std::isfinite (r2[i]);
+                peak = juce::jmax (peak, (double) std::abs (l2[i]));
+            }
+            if (! exact || ! finite || peak < 0.01 || peak > 4.0)
+                bad.add (juce::String (fs / 1000.0, 2) + " kHz" + what + " (" + (exact ? "" : "not transparent, ") + (finite ? "" : "NaN, ")
+                         + juce::String (peak, 3) + " peak)");
+        };
+        runs ({});
+        // the same with PITCH as well, up and down an octave, every algorithm
+        setParam (rig.proc, ParamIDs::pitchOn, 1.0f);
+        for (int mode = 0; mode < ml::PitchShifter::numModes; ++mode)
+        {
+            setParam (rig.proc, ParamIDs::pitchMode, (float) mode);
+            setParam (rig.proc, ParamIDs::pitch, mode % 2 == 0 ? 12.0f : -12.0f);
+            runs (juce::String (" ") + ml::PitchShifter::modeName (mode));
         }
-        if (! exact || ! finite || peak < 0.01 || peak > 4.0)
-            bad.add (juce::String (fs / 1000.0, 2) + " kHz (" + (exact ? "" : "not transparent, ") + (finite ? "" : "NaN, ")
-                     + juce::String (peak, 3) + " peak)");
     }
-    check (bad.isEmpty(), "22.05 / 32 / 88.2 / 176.4 / 352.8 / 384 kHz: transparent when neutral, stable with every filter on and "
-                          "the crossovers at the top" + (bad.isEmpty() ? juce::String() : ": " + bad.joinIntoString ("; ")));
+    check (bad.isEmpty(), "22.05 / 32 / 88.2 / 176.4 / 352.8 / 384 kHz: transparent when neutral, stable with every filter on, "
+                          "the crossovers at the top and PITCH at +/-12 st" + (bad.isEmpty() ? juce::String() : ": " + bad.joinIntoString ("; ")));
 }
 
 void srcSwitching()
@@ -1330,6 +1342,50 @@ void pitch()
         for (auto v : zero)
             loudest = juce::jmax (loudest, std::abs (v));
         check (loudest < 1.0e-6f, juce::String::formatted ("After a stop the last 120 ms are forgotten, not played at the next start (loudest %.1e)", (double) loudest));
+    }
+
+    // ---- NaN, infinity and absurd values from upstream: gone from every algorithm a moment later, also
+    //      when they came in while the host bypassed the plug-in (its delay keeps listening then) ----
+    for (const bool bypassed : { false, true })
+    {
+        juce::StringArray stuck;
+        for (int mode = 0; mode < ml::PitchShifter::numModes; ++mode)
+        {
+            Rig rig (fs);
+            setParam (rig.proc, ParamIDs::pitch, 3.0f);
+            setParam (rig.proc, ParamIDs::pitchMode, (float) mode);
+            setParam (rig.proc, ParamIDs::pitchOn, 1.0f);
+            settle();
+            rig.proc.prepareToPlay (fs, 512);
+            auto l = tone (fs, 0.3, { { 220.0, 0.2 }, { 440.0, 0.1 } }), r = l;
+            rig.run (l, r);
+            juce::AudioBuffer<float> junk (2, 512);
+            juce::MidiBuffer midi;
+            for (int i = 0; i < 512; ++i)
+            {
+                const float values[] = { std::numeric_limits<float>::quiet_NaN(), std::numeric_limits<float>::infinity(), 1.0e30f, -1.0e30f, 0.1f };
+                junk.setSample (0, i, values[i % 5]);
+                junk.setSample (1, i, values[(i + 2) % 5]);
+            }
+            if (bypassed)
+                rig.proc.processBlockBypassed (junk, midi);
+            else
+                rig.proc.processBlock (junk, midi);
+            l = tone (fs, 1.2, { { 220.0, 0.2 }, { 440.0, 0.1 } });
+            r = l;
+            rig.run (l, r);
+            float loudest = 0.0f;
+            bool finite = true;
+            for (size_t i = l.size() * 3 / 4; i < l.size(); ++i)
+            {
+                finite = finite && std::isfinite (l[i]) && std::isfinite (r[i]);
+                loudest = juce::jmax (loudest, std::abs (l[i]), std::abs (r[i]));
+            }
+            if (! finite || loudest > 0.6f || loudest < 0.1f)
+                stuck.add (juce::String (ml::PitchShifter::modeName (mode)) + (finite ? " (" + juce::String (loudest, 3) + ")" : juce::String (" (NaN)")));
+        }
+        check (stuck.isEmpty(), juce::String ("PITCH, a block of NaN, infinity and 1e30") + (bypassed ? " while the host bypasses the plug-in" : "")
+                                    + ": good audio again within a second with every algorithm" + (stuck.isEmpty() ? juce::String() : "; NOT with " + stuck.joinIntoString (", ")));
     }
 
     // ---- A/B in SYNC: the reference plays the moment that is heard, not the one that comes in ----

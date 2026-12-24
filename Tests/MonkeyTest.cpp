@@ -108,6 +108,14 @@ int run (int events, juce::int64 seed, int blocksPerRate)
                 proc.setPlayConfigDetails (2, 2, rates[r.nextInt (5)], size);
                 proc.prepareToPlay (proc.getSampleRate(), size);
             }
+            // automation lanes: a host writes them on the audio thread, now one knob, now many at once
+            if (r.nextInt (12) == 0)
+            {
+                const auto& params = proc.getParameters();
+                for (int k = r.nextInt (30) == 0 ? params.size() : 1; --k >= 0;)
+                    if (auto* p = params[r.nextInt (params.size())]; p->isAutomatable())
+                        p->setValueNotifyingHost (r.nextInt (6) == 0 ? p->getDefaultValue() : r.nextFloat());
+            }
             const int n = 1 + r.nextInt (size);
             b.setSize (2, n, false, false, true);
             const bool silent = (blocks.load() / 600) % 4 == 3;

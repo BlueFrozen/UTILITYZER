@@ -18,6 +18,7 @@ public:
 
 private:
     float wheel = 0.0f; // travel that hasn't made a step yet (trackpads send many tiny ones)
+    juce::Time lastWheel;
 };
 
 /** Utility controls: input and output gain with unity gain (loudness match: the output stays as

@@ -564,8 +564,7 @@ jobs:
 
       - name: Install, load like a DAW
         run: |
-          . /etc/os-release
-          echo "$PRETTY_NAME, $(ldd --version 2>&1 | head -1)"
+          (. /etc/os-release; echo "$PRETTY_NAME, $(ldd --version 2>&1 | head -1)") # (it sets a VERSION of its own)
           export HOME=/tmp/home && mkdir -p "$HOME"
           tar -xzf dist/UTILITYZER-$VERSION-Linux-x86_64.tar.gz
           (cd UTILITYZER-$VERSION-Linux-x86_64 && sh ./install.sh)

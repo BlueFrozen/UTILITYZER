@@ -106,7 +106,7 @@ computer.
 
 - **Zoom:** drag the bottom-right corner to scale the whole window from 60 % to 600 % (fixed proportions). A window you haven't sized opens as large as the screen it appears on allows (92 % of it, the same on any resolution, aspect ratio or display scaling). Once you drag the corner, your size is saved with the session; it never opens larger than the screen it's on.
 - **Hover help:** rest the mouse on any control or readout and a small translucent bubble explains it. **HOW IT WORKS** (or a click on the bubble) opens a large window with the detailed explanation: how the algorithm works and what it affects - from K-weighting and LRA gating to the elliptic filter of the sample-rate preview and the noise-shaper design. Esc, CLOSE or a click outside closes it. Panels explain each readout separately (true peak, LRA, PLR, correlation...).
-- **Knobs and sliders:** knobs are heavy - more mouse travel per turn. Hold **Shift** (or Ctrl / Cmd) and the mouse moves any of them ten times finer, also in the middle of a drag. Double-click = default, click the number to type.
+- **Knobs and sliders:** knobs are heavy - more mouse travel per turn. Hold **Shift** (or Ctrl / Cmd) and the mouse and its wheel move any of them ten times finer, also in the middle of a drag. Double-click = default, click the number to type.
 - **Correlation meters** (Loudness panel and Stereo image) are spring-loaded and fluid: the needle glides with a fading trail, the colour flows from green (+1) through yellow (0) to red, light runs along the bar, and once the channels go out of phase the meter turns red, pulses and glows.
 
 ## Analyzer page

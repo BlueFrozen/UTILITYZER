@@ -71,7 +71,8 @@ to 1.5.2 below), now under its final name, for Windows, macOS and Linux.
     And if the window closed in the middle of a drag, the DAW never heard that the control was let go.
   - A slow click (held longer than 0.3 s) on the help bubble or on SIGNAL CHAIN did nothing.
   - **Shift for fine moves hardly moved anything** at the speed of a careful hand, on all knobs and
-    sliders. It moves them a tenth as far as without it now, and can be pressed and let go in mid-drag.
+    sliders. It moves them a tenth as far as without it now, and can be pressed and let go in mid-drag;
+    with the mouse wheel, too.
   - The "..." menu, the A/B song menu and the lists of standard rates and word lengths looked like
     another program's.
   - On Macs with Apple Silicon a gain knob at 0 dB came back from a session as 0.0000004 dB

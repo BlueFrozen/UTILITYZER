@@ -940,12 +940,16 @@ void AudioColorProcessor::processDeltaOutput (float* L, float* R, int n, bool mo
 void AudioColorProcessor::processBlockBypassed (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
 {
     juce::ScopedNoDenormals noDenormals;
+    repairParameters();
     const int total = buffer.getNumSamples();
     const int numIn = getTotalNumInputChannels();
     for (int ch = numIn; ch < getTotalNumOutputChannels(); ++ch)
         buffer.clear (ch, 0, total);
     if (total == 0 || buffer.getNumChannels() == 0)
         return;
+    // (the pitch listens on, so that it is there at once when the bypass ends: a NaN must not stay in it)
+    for (int ch = 0; ch < juce::jmin (numIn, buffer.getNumChannels()); ++ch)
+        ml::sanitise (buffer.getWritePointer (ch), total);
     const bool mono = numIn < 2 || buffer.getNumChannels() < 2;
     utility.processBypassed (buffer.getWritePointer (0), mono ? nullptr : buffer.getWritePointer (1), total, readPitchSettings());
 }
