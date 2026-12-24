@@ -434,7 +434,8 @@ private:
         }
     }
 
-    /** Where in this step and the next the hit begins: the first sample that moves nearly as fast as the fastest. */
+    /** Where the hit of this step begins: the first sample that moves nearly as fast as the fastest. (With its
+        first few samples it can still be in the step before.) */
     int64_t firstSample (int64_t from) const noexcept
     {
         const auto speedAt = [this] (int64_t i)
@@ -443,12 +444,12 @@ private:
             return juce::jmax (std::abs (ring[0][k] - ring[0][before]), std::abs (ring[1][k] - ring[1][before]));
         };
         float fastest = 0.0f;
-        for (int64_t i = from; i < from + 2 * hitStep; ++i)
+        for (int64_t i = from; i < juce::jmin (from + 2 * hitStep, pos); ++i)
             fastest = juce::jmax (fastest, speedAt (i));
-        for (int64_t i = from; i < from + hitStep; ++i)
+        for (int64_t i = juce::jmax ((int64_t) 1, from - hitStep); i < from + hitStep; ++i)
             if (speedAt (i) > 0.35f * fastest)
                 return i;
-        return from + hitStep;
+        return from;
     }
 
     void addCoarse (float x) noexcept
@@ -749,8 +750,8 @@ public:
             std::fill (v->begin(), v->end(), 0.0f);
     }
 
-    /** The work of a frame is spread over a hop in eight parts, so short audio blocks never have to do
-        a whole one. */
+    /** The work of a frame is spread over a hop in nine parts of about the same size, so short audio
+        blocks never have to do a whole one. */
     void advance (const Input& in, const Amounts& amounts) noexcept
     {
         while (in.position() >= next + look + (int64_t) stage * hop / numStages)
@@ -760,10 +761,11 @@ public:
                 case 0: place (in, amounts); analyse (in, 0); break;
                 case 1: if (! monoFrame) analyse (in, 1); break;
                 case 2: findPower (in); break;
-                case 3: linePhasesUp(); break;
-                case 4: synthesise (0); break;
-                case 5: if (! monoFrame) synthesise (1); break;
-                case 6: addGrain (0); break;
+                case 3: linePhasesUp (0); break;
+                case 4: linePhasesUp (1); break;
+                case 5: synthesise (0); break;
+                case 6: if (! monoFrame) synthesise (1); break;
+                case 7: addGrain (0); break;
                 default: addGrain (1); break;
             }
             if (++stage == numStages)
@@ -796,7 +798,7 @@ public:
 private:
     static constexpr int hopsPerWindow = 8;
     static constexpr int zoneHops = 3; // half of the longest grain: 3/8 of the window
-    static constexpr int numStages = 8;
+    static constexpr int numStages = 9;
 
     int grainReach() const noexcept { return zoneHops * hop + ReadKernel::taps; }
 
@@ -866,7 +868,7 @@ private:
         }
         else if (hit != lastHit)
         {
-            hitReference = haveQuiet ? quietPower : lastPower;
+            hitReference = haveQuiet ? quietPower : fresh ? power : lastPower;
             haveQuiet = false;
         }
         lastHit = hit;
@@ -881,9 +883,7 @@ private:
         top = juce::jmin (top, ceiling);
 
         if (setup.voice && shifted)
-        {
             keepFormants (in.findPeriod (position));
-        }
     }
 
     /** Each partial gets the level the voice had at its new frequency, so the formants stay where they were. */
@@ -901,46 +901,54 @@ private:
             before += power[i];
             after += g * g * power[i];
         }
-        const float lowest = after < 0.1 * before ? -1.15f : -6.0f, highest = after > 6.0 * before ? 0.7f : 4.15f;
+        const float lowest = after < 0.1 * before ? -1.15f : -6.0f, highest = after > 6.0 * before ? 0.9f : 4.15f;
         for (int k = 0; k < top; ++k)
             gain[(size_t) k] *= std::exp (juce::jlimit (lowest, highest, level[(size_t) k]));
     }
 
-    /** One angle per peak, for the whole region around it. */
-    void linePhasesUp() noexcept
+    /** One angle per peak, for the whole region around it (the lower half of the bins, then the rest). */
+    void linePhasesUp (int part) noexcept
     {
         const double moved = position - lastPosition;                          // this frame's reading position, from the last one's
         const double turn = 0.5 * (speed + lastSpeed) * hop - moved;           // how much further the output has gone meanwhile
         const auto distance = (double) (whole - lastWhole);                    // between the two transforms
         const float* p = power.data();
-        const int last = top;
-        int from = bottom, peak = -1, lowestAt = bottom;
-        float lowest = 0.0f;
-        for (int k = bottom; k < last; ++k)
+        const int last = top, half = bottom + (last - bottom) / 2;
+        if (part == 0)
+            scan = { bottom, bottom, -1, 0.0f };
+        for (int k = part == 0 ? bottom : half; k < (part == 0 ? half : last); ++k)
         {
             const float here = p[k];
-            const float left1 = k > 0 ? p[k - 1] : 0.0f, left2 = k > 1 ? p[k - 2] : 0.0f;
-            const float right1 = k + 1 < bins ? p[k + 1] : 0.0f, right2 = k + 2 < bins ? p[k + 2] : 0.0f;
-            if (here > left1 && here >= right1 && here > left2 && here >= right2)
+            if (isPeak (p, k))
             {
-                if (peak >= 0)
+                if (scan.peak >= 0)
                 {
-                    turnRegion (from, lowestAt, peak, turn, distance);
-                    from = lowestAt;
+                    turnRegion (scan.from, scan.lowestAt, scan.peak, turn, distance);
+                    scan.from = scan.lowestAt;
                 }
-                peak = k;
-                lowest = here;
-                lowestAt = k + 1;
+                scan.peak = k;
+                scan.lowest = here;
+                scan.lowestAt = k + 1;
             }
-            else if (peak >= 0 && here < lowest)
+            else if (scan.peak >= 0 && here < scan.lowest)
             {
-                lowest = here;
-                lowestAt = k;
+                scan.lowest = here;
+                scan.lowestAt = k;
             }
         }
-        turnRegion (from, last, juce::jmax (bottom, peak), turn, distance);
+        if (part == 0)
+            return;
+        turnRegion (scan.from, last, juce::jmax (bottom, scan.peak), turn, distance);
         std::fill (newAngle.begin() + last, newAngle.end(), 0.0f);
         std::swap (angle, newAngle);
+    }
+
+    /** Higher than the two bins on either side. */
+    bool isPeak (const float* p, int k) const noexcept
+    {
+        const float here = p[k];
+        return ! ((k > 0 && p[k - 1] >= here) || (k + 1 < bins && p[k + 1] > here)
+                  || (k > 1 && p[k - 2] >= here) || (k + 2 < bins && p[k + 2] > here));
     }
 
     void turnRegion (int from, int to, int peak, double turn, double distance) noexcept
@@ -972,7 +980,7 @@ private:
                     cr += (double) re[1][i] * lastRe[1][i] + (double) im[1][i] * lastIm[1][i];
                     ci += (double) im[1][i] * lastRe[1][i] - (double) re[1][i] * lastIm[1][i];
                 }
-                frequency += wrapped (std::atan2 (ci, cr) - centre * distance) / distance;
+                frequency += wrapped ((double) std::atan2 ((float) ci, (float) cr) - centre * distance) / distance;
             }
             else if (peak > 0 && peak < bins - 1)
             {
@@ -981,7 +989,7 @@ private:
             a = wrapped ((double) angle[i] + frequency * turn);
             a *= 1.0 - 0.35 * voiced;
         }
-        const auto cs = (float) std::cos (a), sn = (float) std::sin (a);
+        const float cs = std::cos ((float) a), sn = std::sin ((float) a);
         for (auto k = (size_t) from; k < (size_t) to; ++k)
         {
             newAngle[k] = (float) a;
@@ -1076,6 +1084,7 @@ private:
     const float* kernel = nullptr;
     int hop = 384, window = 3072, bins = 2049, look = 0, top = 2049;
     int bottom = 0, ceiling = 2049, firstOwn = 0, endOwn = 2049; // the bins this layer looks at, and those it plays
+    struct Scan { int from, lowestAt, peak; float lowest; } scan { 0, 0, -1, 0.0f }; // the search for peaks, between its two parts
     RealFft fft;
     std::vector<float> shape, gain, level;
     std::array<std::vector<float>, 2> re, im, lastRe, lastIm, grain, out;
@@ -1485,10 +1494,7 @@ public:
         }
     }
 
-    /** Is an algorithm at work (rather than the delay alone)? */
-    bool isShifting() const noexcept { return current >= 0; }
-
-    pitch::Input& getInputForTesting() noexcept { return input; }
+    const pitch::Input& getInputForTesting() const noexcept { return input; }
 
 private:
     static float smooth (float x) noexcept { return x * x * (3.0f - 2.0f * x); }

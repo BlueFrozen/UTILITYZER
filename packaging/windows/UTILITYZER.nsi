@@ -74,6 +74,7 @@ VIAddVersionKey /LANG=1033 "OriginalFilename" "UTILITYZER-${VERSION}-Windows-Set
 !include "MUI2.nsh"
 !include "LogicLib.nsh"
 !include "FileFunc.nsh"
+!include "WinVer.nsh"
 
 !define MUI_ICON   "UTILITYZER.ico"
 !define MUI_UNICON "UTILITYZER.ico"
@@ -118,6 +119,14 @@ VIAddVersionKey /LANG=1033 "OriginalFilename" "UTILITYZER-${VERSION}-Windows-Set
 !macroend
 
 Function .onInit
+  ; the plug-in uses functions Windows has since version 1607 of Windows 10 (August 2016): on anything
+  ; older no DAW could load it
+  ${IfNot} ${AtLeastWin10}
+  ${OrIfNot} ${AtLeastBuild} 14393
+    MessageBox MB_ICONSTOP|MB_OK "${PRODUCT} needs Windows 10 (version 1607 or newer) or Windows 11." /SD IDOK
+    SetErrorLevel 1150 ; ERROR_OLD_WIN_VERSION
+    Quit
+  ${EndIf}
   !insertmacro RequireAdmin
 FunctionEnd
 

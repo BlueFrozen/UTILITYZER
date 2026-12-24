@@ -3,7 +3,8 @@ name: build-and-test
 # Builds UTILITYZER on Windows (Visual Studio), macOS (Apple silicon + Intel) and Linux, runs every
 # test suite on each (DSP, processor, host, GUI, pluginval at its strictest level) and packages
 # the installers, which Microsoft Defender then scans. Pushes to main draft a GitHub release with the
-# packages (publish it by hand).
+# packages (publish it by hand). The jobs called "works on ..." then install the finished packages on
+# other versions of the three systems.
 
 on:
   push:
@@ -94,6 +95,11 @@ jobs:
         with:
           name: package-linux
           path: dist/*.tar.gz
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tools-linux
+          path: build/AudioColorHostTest_artefacts/Release/AudioColorHostTest
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -368,6 +374,16 @@ jobs:
           sh packaging/macos/build_pkg.sh build/UTILITYZER_artefacts/Release/VST3/UTILITYZER.vst3 "$VERSION" dist dist/docs
           lipo -info "build/UTILITYZER_artefacts/Release/VST3/UTILITYZER.vst3/Contents/MacOS/UTILITYZER"
 
+      - name: The plug-in asks for macOS 10.13 on Intel and 11 on Apple silicon, nothing newer
+        run: |
+          for want in "x86_64 10.13" "arm64 11.0"; do
+            set -- $want
+            got=$(vtool -arch "$1" -show-build "build/UTILITYZER_artefacts/Release/VST3/UTILITYZER.vst3/Contents/MacOS/UTILITYZER" \
+                  | awk '$1 == "minos" || $1 == "version" { print $2; exit }')
+            echo "$1: from macOS $got"
+            if [ "$got" != "$2" ]; then echo "::error::the $1 half asks for macOS $got (expected $2)"; exit 1; fi
+          done
+
       - name: Install the package as a user would, host test on the installed plug-in, remove it
         run: |
           # (the build folder holds a bundle with the same identifier: the Installer must not "update" that one)
@@ -391,12 +407,174 @@ jobs:
             dist/*.zip
 
       - uses: actions/upload-artifact@v4
+        if: matrix.runner == 'macos-26-intel'
+        with:
+          name: tools-macos
+          path: build/AudioColorHostTest_artefacts/Release/AudioColorHostTest
+
+      - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: test-output-${{ matrix.runner }}
           path: |
             screenshots-macos
             pluginval-macos
+
+  # ---- the finished packages on the systems people have: installed the way a user does it, then loaded,
+  # played, automated, saved and opened like in a DAW (AudioColorHostTest). They don't hold up the release:
+  # some of these machines are in short supply. ----
+  compat-windows:
+    needs: package-windows
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: windows-2022, name: "Windows Server 2022 (its Windows is the one between 10 21H2 and 11)" }
+          - { runner: windows-2025, name: "Windows Server 2025 (its Windows is 11 24H2)" }
+          - { runner: windows-11-arm, name: "Windows 11 on ARM (runs it in emulation)" }
+    name: works on ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: package-windows
+          path: dist
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: tools-windows
+          path: tools
+
+      - name: Install, load like a DAW, remove
+        shell: pwsh
+        run: |
+          $os = Get-CimInstance Win32_OperatingSystem
+          "$($os.Caption), version $($os.Version), $($os.OSArchitecture), $env:NUMBER_OF_PROCESSORS processors"
+          $p = Start-Process -FilePath "dist\UTILITYZER-$env:VERSION-Windows-Setup.exe" -ArgumentList "/S" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "installer exit code $($p.ExitCode)" }
+          $bundle = "C:\Program Files\Common Files\VST3\UTILITYZER.vst3"
+          if (-not (Test-Path "$bundle\Contents\x86_64-win\UTILITYZER.vst3")) { throw "not installed: $bundle" }
+          .\tools\AudioColorHostTest.exe $bundle
+          if ($LASTEXITCODE -ne 0) { throw "host test failed" }
+
+      - name: pluginval (strictness 10)
+        shell: pwsh
+        run: |
+          curl.exe -sSL -o pluginval.zip https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_Windows.zip
+          Expand-Archive pluginval.zip pluginval
+          $p = Start-Process -FilePath pluginval\pluginval.exe -Wait -PassThru -NoNewWindow -ArgumentList `
+            "--strictness-level 10 --validate-in-process --timeout-ms 900000 --validate `"C:\Program Files\Common Files\VST3\UTILITYZER.vst3`""
+          if ($p.ExitCode -ne 0) { throw "pluginval: exit code $($p.ExitCode)" }
+          "pluginval: passed"
+
+      - name: Remove it again
+        shell: pwsh
+        run: |
+          Start-Process -FilePath "C:\Program Files\AudioColor\UTILITYZER\Uninstall UTILITYZER.exe" -ArgumentList "/S" -Wait
+          Start-Sleep -Seconds 5
+          if (Test-Path "C:\Program Files\Common Files\VST3\UTILITYZER.vst3") { throw "still installed after uninstall" }
+
+  compat-macos:
+    needs: macos
+    if: ${{ always() && needs.macos.result != 'failure' && needs.macos.result != 'skipped' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-14, name: "macOS 14 Sonoma (Apple silicon)" }
+          - { runner: macos-15, name: "macOS 15 Sequoia (Apple silicon)" }
+          - { runner: macos-15-intel, name: "macOS 15 Sequoia (Intel)" }
+          - { runner: macos-26, name: "macOS 26 Tahoe (Apple silicon)" }
+          - { runner: macos-26-intel, name: "macOS 26 Tahoe (Intel)" }
+    name: works on ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: package-macos
+          path: dist
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: tools-macos
+          path: tools
+
+      - name: Install, load like a DAW
+        run: |
+          echo "macOS $(sw_vers -productVersion) on $(uname -m), $(sysctl -n machdep.cpu.brand_string)"
+          sudo installer -pkg "dist/UTILITYZER-$VERSION-macOS.pkg" -target /
+          chmod +x tools/AudioColorHostTest
+          ./tools/AudioColorHostTest /Library/Audio/Plug-Ins/VST3/UTILITYZER.vst3
+
+      - name: pluginval (strictness 10)
+        run: |
+          curl -sSL -o pluginval.zip https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_macOS.zip
+          unzip -q pluginval.zip -d pluginval
+          ./pluginval/pluginval.app/Contents/MacOS/pluginval --strictness-level 10 --validate-in-process --timeout-ms 900000 \
+            --validate /Library/Audio/Plug-Ins/VST3/UTILITYZER.vst3
+
+  compat-linux:
+    needs: linux
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { image: "ubuntu:22.04", name: "Ubuntu 22.04 (and Mint 21)" }
+          - { image: "ubuntu:24.04", name: "Ubuntu 24.04 (and Mint 22)" }
+          - { image: "ubuntu:26.04", name: "Ubuntu 26.04" }
+          - { image: "debian:12", name: "Debian 12" }
+          - { image: "debian:13", name: "Debian 13" }
+          - { image: "fedora:latest", name: "Fedora (newest)" }
+          - { image: "archlinux:latest", name: "Arch Linux (and Manjaro)" }
+          - { image: "opensuse/tumbleweed:latest", name: "openSUSE Tumbleweed" }
+    name: works on ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    container: ${{ matrix.image }}
+    timeout-minutes: 30
+    steps:
+      - name: The libraries every desktop has, and a virtual display
+        run: |
+          if command -v apt-get > /dev/null; then
+            apt-get update -q
+            alsa=libasound2; if apt-cache show libasound2t64 > /dev/null 2>&1; then alsa=libasound2t64; fi
+            DEBIAN_FRONTEND=noninteractive apt-get install -q -y --no-install-recommends $alsa libfreetype6 libfontconfig1 libx11-6 \
+              libxext6 libxinerama1 libxrandr2 libxcursor1 libxrender1 fonts-dejavu-core xvfb > /dev/null
+          elif command -v dnf > /dev/null; then
+            dnf install -q -y alsa-lib freetype fontconfig libX11 libXext libXinerama libXrandr libXcursor libXrender dejavu-sans-fonts \
+              xorg-x11-server-Xvfb tar gzip > /dev/null
+          elif command -v pacman > /dev/null; then
+            pacman -Syu --noconfirm --noprogressbar alsa-lib freetype2 fontconfig libx11 libxext libxinerama libxrandr libxcursor libxrender \
+              ttf-dejavu xorg-server-xvfb > /dev/null
+          else
+            zypper -n -q install libasound2 libfreetype6 fontconfig libX11-6 libXext6 libXinerama1 libXrandr2 libXcursor1 libXrender1 \
+              dejavu-fonts xorg-x11-server-Xvfb tar gzip > /dev/null
+          fi
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: package-linux
+          path: dist
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: tools-linux
+          path: tools
+
+      - name: Install, load like a DAW
+        run: |
+          . /etc/os-release
+          echo "$PRETTY_NAME, $(ldd --version 2>&1 | head -1)"
+          export HOME=/tmp/home && mkdir -p "$HOME"
+          tar -xzf dist/UTILITYZER-$VERSION-Linux-x86_64.tar.gz
+          (cd UTILITYZER-$VERSION-Linux-x86_64 && sh ./install.sh)
+          so="$HOME/.vst3/UTILITYZER.vst3/Contents/x86_64-linux/UTILITYZER.so"
+          if ldd "$so" | grep "not found"; then echo "::error::a library is missing"; exit 1; fi
+          chmod +x tools/AudioColorHostTest
+          Xvfb :99 -screen 0 1600x1000x24 > /dev/null 2>&1 &
+          sleep 3
+          DISPLAY=:99 ./tools/AudioColorHostTest "$HOME/.vst3/UTILITYZER.vst3"
 
   # Everything passed. One exception: a Mac job for which GitHub had no machine within 15 minutes ends as
   # "cancelled", not as "failure", and doesn't stand in the way ("Re-run failed jobs" tries it again).

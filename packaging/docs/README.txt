@@ -3,8 +3,9 @@ UTILITYZER 1.0.0 by AudioColor
 
 A free master-bus analyzer and utility (VST3) for judging a mix you can't trust your room for:
 loudness, spectrum, oscilloscope, stereo image, key and scale, a Bass Room that compares your low
-end with real songs of your genre, and a mastering utility (gain, polarity, phase, stereo width,
-DC, sample-rate and bit-depth previews with dither, and a delta on every effect).
+end with real songs of your genre, and a mastering utility (gain, pitch with six algorithms,
+polarity, phase, stereo width, DC, sample-rate and bit-depth previews with dither, and a delta to
+hear what an effect changes).
 
 Getting started:      see "Getting started.txt" next to this file.
 Full manual + source: https://github.com/BlueFrozen/UTILITYZER

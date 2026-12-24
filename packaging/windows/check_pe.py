@@ -4,6 +4,7 @@
   - it carries the exploit mitigations its "i" panel states (ASLR with high entropy, DEP, Control Flow
     Guard, CET shadow-stack compatibility)
   - it needs nothing but Windows: no Visual C++ runtime DLLs
+  - every Windows function it uses exists in Windows 10 version 1607 (2016)
   - it says what it is and who made it (version information)
   - it contains nothing that looks into the computer's defences, which an audio plug-in has no use for and
     antivirus software takes note of
@@ -17,6 +18,14 @@ HIGH_ENTROPY_VA, DYNAMIC_BASE, NX_COMPAT, GUARD_CF = 0x0020, 0x0040, 0x0100, 0x4
 DEBUG_EX_DLLCHARACTERISTICS, CET_COMPAT = 20, 0x01
 
 RUNTIMES = ("vcruntime", "msvcp", "concrt", "vcomp", "vccorlib", "libstdc++", "libgcc", "libwinpthread")
+# functions newer than that, which compilers and frameworks like to pick up (with the version that brought them)
+TOO_NEW = {"SetProcessDpiAwarenessContext": "1703", "SetDialogDpiChangeBehavior": "1703", "SetDialogControlDpiChangeBehavior": "1703",
+           "VirtualAlloc2": "1803", "VirtualAlloc2FromApp": "1803", "MapViewOfFile3": "1803", "UnmapViewOfFile2": "1703",
+           "OpenVirtualDesktop": "1803", "CreatePseudoConsole": "1809", "GetDpiForThreadDpiAwarenessContext": "1709",
+           "GetTempPath2W": "11", "GetTempPath2A": "11", "GetMachineTypeAttributes": "11", "CreateWaitableTimerEx2": "11",
+           "DCompositionWaitForCompositorClock": "11", "DCompositionGetFrameId": "11", "DCompositionGetStatistics": "11",
+           "DCompositionBoostCompositorClock": "11", "SetProcessDefaultCpuSetMasks": "11", "GetThreadSelectedCpuSetMasks": "11",
+           "GetNumaNodeProcessorMask2": "11", "GetFileInformationByName": "11 24H2", "FindFirstFileNameEx": "11"}
 UNWANTED = ("NtQuerySystemInformation", "Tbsi_GetDeviceInfo", "tbs.dll", "windowsdefender:", "MpPreference", "Mozilla/")
 
 
@@ -66,17 +75,28 @@ def main(path):
             problems.append("built without " + name)
 
     # ---- what it needs ----
-    imports = []
+    imports, functions = [], []
     address, _ = directories[1]
     entry = offset(address)
     while True:
-        name = struct.unpack_from("<I", data, entry + 12)[0]
+        lookup, _, _, name, addresses = struct.unpack_from("<IIIII", data, entry)
         if name == 0:
             break
         imports.append(text(name))
+        thunk = offset(lookup or addresses)
+        while True:
+            item = struct.unpack_from("<Q", data, thunk)[0]
+            if item == 0:
+                break
+            if not item >> 63: # by name (the others by number: old ones all)
+                functions.append(text((item & 0x7FFFFFFF) + 2))
+            thunk += 8
         entry += 20
     print("needs", ", ".join(sorted(imports, key=str.lower)))
     problems += ["needs " + dll for dll in imports if dll.lower().startswith(RUNTIMES)]
+    new = [f for f in functions if f in TOO_NEW]
+    print("%-22s %s" % ("runs from", "Windows 10 1607 (%d functions checked)" % len(functions) if not new else "NOT on Windows 10 1607"))
+    problems += ["%s needs Windows %s or newer" % (f, TOO_NEW[f]) for f in new]
 
     # ---- what it says it is ----
     for field, value in (("CompanyName", "AudioColor"), ("ProductName", "UTILITYZER")):

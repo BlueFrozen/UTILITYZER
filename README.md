@@ -9,12 +9,13 @@ Loudness (EBU R128 momentary / short-term / integrated, LRA, true peak), a spect
 with six auditionable bands, an oscilloscope, stereo image and correlation, a key and scale
 detector, and a **Bass Room** that tells you what your speakers and room can't: how the low end
 compares with real songs of your genre. The second page is a mastering utility: input and output
-gain with unity gain, polarity, phase rotation, six-band stereo width, DC filter, sample-rate and
-bit-depth previews with dither, and a **Δ** on every effect to hear exactly what it changes.
+gain with unity gain, **pitch** by up to an octave with six stretching algorithms, polarity, phase
+rotation, six-band stereo width, DC filter, sample-rate and bit-depth previews with dither, and a
+**Δ** to hear exactly what an effect changes.
 
 The look is hardware: raised panels with drop shadows, recessed displays, push buttons with an
-LED inside, 3D knobs with LED rings, neon meters and the name in white letters outlined in a
-bright rainbow. Two pages, switched with the tabs in the header: **ANALYZER** and **UTILITY**.
+LED inside, 3D knobs with LED rings, neon meters and the name in solid white with a thin rainbow
+line around every letter. Two pages, switched with the tabs in the header: **ANALYZER** and **UTILITY**.
 
 ![UTILITYZER, utility page](docs/screenshots/utility.png)
 
@@ -105,14 +106,14 @@ computer.
 
 - **Zoom:** drag the bottom-right corner to scale the whole window from 60 % to 600 % (fixed proportions). A window you haven't sized opens as large as the screen it appears on allows (92 % of it, the same on any resolution, aspect ratio or display scaling). Once you drag the corner, your size is saved with the session; it never opens larger than the screen it's on.
 - **Hover help:** rest the mouse on any control or readout and a small translucent bubble explains it. **HOW IT WORKS** (or a click on the bubble) opens a large window with the detailed explanation: how the algorithm works and what it affects - from K-weighting and LRA gating to the elliptic filter of the sample-rate preview and the noise-shaper design. Esc, CLOSE or a click outside closes it. Panels explain each readout separately (true peak, LRA, PLR, correlation...).
-- **Knobs:** heavier - more mouse travel per turn; hold **Shift** for fine moves. Sliders: Shift = fine, double-click = default, click the number to type.
+- **Knobs and sliders:** knobs are heavy - more mouse travel per turn. Hold **Shift** (or Ctrl / Cmd) and the mouse moves any of them ten times finer, also in the middle of a drag. Double-click = default, click the number to type.
 - **Correlation meters** (Loudness panel and Stereo image) are spring-loaded and fluid: the needle glides with a fading trail, the colour flows from green (+1) through yellow (0) to red, light runs along the bar, and once the channels go out of phase the meter turns red, pulses and glows.
 
 ## Analyzer page
 
 | Area | What it does |
 |---|---|
-| **Loudness** | Momentary (400 ms), short-term (3 s) and integrated LUFS (ITU-R BS.1770-4 / EBU R128) with LED bars from green (quiet) to red (loud), loudness range (LRA), true peak (4x), sample peak, PLR, animated phase-correlation meter, 60 s history, target presets (-14, -16, -9, -23, -24). The plugin reports **0 samples latency**. |
+| **Loudness** | Momentary (400 ms), short-term (3 s) and integrated LUFS (ITU-R BS.1770-4 / EBU R128) with LED bars from green (quiet) to red (loud), loudness range (LRA), true peak (4x), sample peak, PLR, animated phase-correlation meter, 60 s history, target presets (-14, -16, -9, -23, -24). The plugin reports **0 samples latency** (120 ms while PITCH is on). |
 | **Scale** | The key (e.g. *A minor*) and the closest of 12 scales - major, natural / harmonic / melodic minor, Dorian, Phrygian, Phrygian dominant, Lydian, Mixolydian, minor and major pentatonic, blues - with a match %, the runner-up when it is close, the notes spelled for the key (A Phrygian: A Bb C D E F G), a 12-note chart and the tuning in cents from A4 = 440 Hz. **SONG** = everything played since RESET, **LIVE** = the last few seconds. Chromagram from the FFT's peaks with a harmonic sieve, a separate bass chroma for the root, key profiles (Krumhansl-Kessler and Temperley), then the scale from the notes actually present. |
 | **Spectrum** | Wide neon gradient analyzer (red = bass through orange, yellow and lime to green = treble), FFT 2048-32768, tilt 0/3/4.5/6 dB/oct, response time, range, peak hold, hover readout with note name. |
 | **Oscilloscope** | Under the spectrum; the colour of the wave follows its spectral content. Opens on a **2 s window at 240 Hz**: up to **240 pictures per second** on its own timer, each taken only when new audio has arrived (HZ = the refresh setting, FPS = frames your monitor shows). Anti-aliased drawing that never alters the samples: min/max bands when samples outnumber pixels, the band-limited (windowed-sinc) curve through every sample when zoomed in. Window 1 ms-2 s, trigger, freeze (zoom still works while frozen), zoom x1-x32. |
@@ -131,15 +132,31 @@ computer.
 | Area | What it does |
 |---|---|
 | **Gain** | **INPUT** (first in the chain) and **OUTPUT** (last), each -24 to +24 dB with its own **0 dB** button. **UNITY GAIN** keeps the output exactly as loud as what came in. The knobs **counter-move**: switching it on sets the output to minus the input, and turning either knob turns the other the opposite way (also under automation; the host records both). Both gains ramp alike, so they cancel exactly and never pump. Whatever width, phase, polarity and DC change is matched by K-weighted loudness (MATCH), so you judge the change and not the level. With UNITY GAIN off the knobs are independent and add up (NET). |
+| **Pitch** | -12 to +12 semitones; tempo and timing stay. The knob goes in whole semitones, with **Shift** in cents; or type `-3`, `0.5`, `20 ct`. Turning it switches PITCH on. **Six algorithms** for voices, melodies, whole beats, drums, and two old-school sounds (below). While it is on the plug-in works 120 ms ahead of what you hear and tells the host, which keeps all tracks in sync; off, there is no delay, and on at 0 the output is the input, bit for bit. |
 | **Polarity** | Flip left and/or right. |
 | **Phase offset** | 0-360 degrees, rotating every frequency by the same angle (zero latency), on both channels, left only or right only; quick 0/90/180/270. It always turns the short way round, and DC passes the rotator untouched. Like every zero-latency phase rotator, it rotates an all-pass-filtered copy of the signal. Between channels this is exact: 180° on one channel cancels a mono signal in the mono sum. Against the input, the waveform also carries the all-pass's own phase, so for an exact polarity flip use **Ø**. |
 | **DC** | **DC FILTER** (on the input: 4 Hz high-pass, removes offset and sub-sonic drift), **DC OFFSET** knob (added at the output, -25 % to +25 % of full scale, fine steps near zero), and DC meters for **IN** (what comes in) and **OUT** (what leaves) that ignore the music's own low end. |
 | **Stereo width** | Up to 6 bands of width (0-200 %) on a Mid/Side spectrum (side in cyan-blue), draggable crossovers, measured correlation per band. **S / M** under each knob solo or mute that band (what you hear only - the output path is unchanged when none is pressed); all soloed or all muted cancels them all. |
 | **Stereo image** | Vectorscope with phosphor trail, animated correlation meter, side/mid ratio and balance. |
 | **Format preview** | Hear the export, on free sliders: **sample rate - any value from 1 Hz to 192 kHz**, **bit depth - any value from 1 to 32 bits** (fractions give the step sizes in between). Drag (Shift = fine), type a value, or pick a standard one from the ▾ menu. Converters: **Clean** - a real conversion: 15th-order elliptic anti-alias filter (0.01 dB ripple, 100 dB stopband) that follows the slider without resetting, so it sounds like a steep high cut (that is what a lower rate does); **Stepped** - the same clean sampling, but each sample is held and there is no output filter (images above the rate, the sound of early samplers); **Raw** - no filters at all, aliasing audible. The bit-depth slider spends its travel where the useful depths are (logarithmic) and a readout tells how loud the rounding error or dither hiss is against your music and whether it is audible. **7 dither algorithms** (below). Shows the peak after conversion and clipping. |
-| **Delta (Δ)** | Every effect has a **Δ** button: you then hear only what it changes (its output minus its input). The **DELTA** monitor boosts it by up to **+96 dB** (enough to hear 24-bit dither) behind a safety limiter at -6 dBFS, and shows the difference as a **spectrum** and an **oscilloscope** - with the theoretical noise curve of the chosen dither, an LSB-scaled scope, RMS / peak in dBFS and LSBs, **HOLD** to keep a curve as a ghost for comparison, and **FIT** to set the gain once. While a delta plays, the window is framed in magenta and the header shows which one. |
+| **Delta (Δ)** | Every effect but the pitch has a **Δ** button: you then hear only what it changes (its output minus its input). The **DELTA** monitor boosts it by up to **+96 dB** (enough to hear 24-bit dither) behind a safety limiter at -6 dBFS, and shows the difference as a **spectrum** and an **oscilloscope** - with the theoretical noise curve of the chosen dither, an LSB-scaled scope, RMS / peak in dBFS and LSBs, **HOLD** to keep a curve as a ghost for comparison, and **FIT** to set the gain once. While a delta plays, the window is framed in magenta and the header shows which one. |
 
-Processing order: input gain > DC filter > polarity > phase offset > width > unity gain > output gain > DC offset > sample-rate preview > bit-depth preview.
+Processing order: pitch > input gain > DC filter > polarity > phase offset > width > unity gain > output gain > DC offset > sample-rate preview > bit-depth preview.
+
+### Pitch algorithms
+
+| Algorithm | For | How it works |
+|---|---|---|
+| **VOCAL** | A voice on its own | Spectral, 43 ms window. The formants (what makes a voice sound like that person) stay where they are, and the pulses of the vocal cords stay in step |
+| **MELODY** | Chords, keys, pads, strings | Spectral, 100 ms window: tells neighbouring notes apart best, so they stay cleanest |
+| **MODERN** (default) | Whole beats and finished masters | Spectral, 64 ms window |
+| **CLASSIC** | Basses, single notes, punch | In the time domain: pieces of the sound joined where the waveforms fit, like the first digital pitch shifters |
+| **BEATS** | Drum loops with 808s | Spectral in two layers: 64 ms below 254 Hz, 43 ms above |
+| **SAMPLER** | An effect | Fixed 40 ms cycles, the gritty stretch of the early hardware samplers |
+
+What usually suffers from a pitch shift is the attack of a drum: it gets smeared over a whole window, or lands a few milliseconds early or late. Here a detector finds every hit ahead of time (that is what the 120 ms are for), and all algorithms but SAMPLER line their grains up so that the hit plays exactly at its own moment. What has to be repeated or left out is taken from between the hits. In the tests, hits stay in place to the sample, tones land within 0.2 cents and 0.02 dB of where they belong (VOCAL gives them the level the voice has there), and nothing of a hit is heard before it (20 dB down or more).
+
+Small moves sound best: up to about 3 semitones is hard to hear, an octave always leaves traces. A higher pitch can raise the peaks: check the true peak after it. The **SCALE** panel shows the key you end up in, and **UNITY GAIN** takes the pitch into account.
 
 ### Dither algorithms
 
@@ -311,7 +328,8 @@ Source/
   dsp/                     LoudnessMeter, TruePeakMeter, StereoMeter, BandSplitter, ButterworthFilter, NumberText (typed numbers),
                            BassCoachAnalyzer, BassImpactMeter, KeyDetector (key + scale), FormatPreview (SRC + bit depth + dither),
                            EllipticDesign (elliptic anti-alias filters),
-                           UtilityProcessor (DC, polarity, phase, width, gain, unity gain, deltas), SampleRing
+                           PitchShifter (hit finder, spectral and spliced engines), RealFft,
+                           UtilityProcessor (pitch, DC, polarity, phase, width, gain, unity gain, deltas), SampleRing
   coach/                   GenreProfiles, GenreTaxonomy (genre library), BassCoach (feedback), References,
                            ReferenceLinks (links, metadata, previews), ReferenceAnalyzer,
                            ReferenceSession (preview / system-audio capture / file),
@@ -320,11 +338,11 @@ Source/
   gui/                     Theme, AnalysisHub, SpectrumView, ScopeView, LoudnessPanel, BandStrip, BassPanel,
                            CoachPanel (Feedback / Compare), ReferenceDialog, ChainPanel, UtilityPanel, WidthPanel,
                            VectorScope, PreviewPanel, DeltaPanel, DeltaButton, GenreBrowser, ABPanel, SystemPanel, ScalePanel,
-                           CorrelationMeter, CrossoverAnimator (crossover line motion),
+                           CorrelationMeter, CrossoverAnimator (crossover line motion), FineSlider (Shift = ten times finer),
                            HelpTexts (the explanations), HelpBubble (hover bubble + window)
 Resources/Genres/          the genre library (plain text, embedded)
 Resources/Fonts/           Chakra Petch, Oxanium (+ their licences)
-Tests/                     DspTests, HostTest, RenderSnapshot, ProcessorTests, BrowserTests, MonkeyTest
+Tests/                     DspTests, PitchTests, HostTest, RenderSnapshot, ProcessorTests, BrowserTests, MonkeyTest
 packaging/                 Windows installer (NSIS), macOS package, Linux archive, installer artwork
 patches/                   the JUCE fix applied at configure time
 docs/screenshots/          the pictures in this README

@@ -399,7 +399,6 @@ public:
     /** The transport stops or jumps: what is still in the pitch's delay belongs to the past. */
     void resetPitch() noexcept { shifter.reset(); }
 
-    const PitchShifter& getPitchShifter() const noexcept { return shifter; }
     const BandSplitter& getSplitter() const noexcept { return splitter; }
 
     /** Current loudness-match correction (dB), and the input's DC offset per channel (full scale). */
