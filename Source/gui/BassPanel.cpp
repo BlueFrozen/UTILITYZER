@@ -599,10 +599,10 @@ void BassPanel::paintSpectrum (juce::Graphics& g, juce::Rectangle<float> r)
         // beside the line: on the left, clear of the falling curve - on the right when there is no room for it
         const auto font = theme::mono (11.5f);
         const auto label = theme::formatHz (fc) + "  " + ml::BassSlope::name ((int) proc.apvts.getRawParameterValue (ParamIDs::bassSlope)->load());
-        const float w = std::ceil (theme::textWidth (font, label)) + 2.0f;
-        const float x = xc - 4.0f - w >= plot.getX() ? xc - 4.0f - w : xc + 4.0f;
+        const float labelW = std::ceil (theme::textWidth (font, label)) + 2.0f;
+        const float x = xc - 4.0f - labelW >= plot.getX() ? xc - 4.0f - labelW : xc + 4.0f;
         g.setFont (font);
-        g.drawText (label, juce::Rectangle<float> (x, plot.getY(), w, 13.0f), juce::Justification::centredLeft, false);
+        g.drawText (label, juce::Rectangle<float> (x, plot.getY(), labelW, 13.0f), juce::Justification::centredLeft, false);
     }
 
     if (dominantHz > 0.0)

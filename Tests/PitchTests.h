@@ -214,7 +214,7 @@ static void precision()
 /** VOCAL: a sung vowel keeps its formants (what makes it that vowel, and that voice) and its loudness. */
 static void voices()
 {
-    constexpr double fs = 48000.0;
+    static constexpr double fs = 48000.0; // (static: MSVC wants to see it captured otherwise)
     // the level of a harmonic by its frequency: the formants of an "a", falling towards the highs
     auto formants = [] (double hz)
     {
@@ -239,7 +239,7 @@ static void voices()
         return x;
     };
     // the level in bands of a third of an octave from 250 Hz to 4 kHz, and over everything
-    constexpr int size = 8192;
+    static constexpr int size = 8192;
     auto bands = [] (const Samples& x, double& total)
     {
         ml::RealFft fft;

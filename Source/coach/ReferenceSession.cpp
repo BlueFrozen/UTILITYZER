@@ -93,10 +93,10 @@ public:
             error = isCancelled() ? "cancelled" : "no answer - is the computer online?";
             return false;
         }
-        const int status = stream.getStatusCode();
-        if (status != 0 && status / 100 != 2)
+        const int answer = stream.getStatusCode();
+        if (answer != 0 && answer / 100 != 2)
         {
-            error = "the server answered " + juce::String (status);
+            error = "the server answered " + juce::String (answer);
             return false;
         }
         juce::HeapBlock<char> buffer (32768);

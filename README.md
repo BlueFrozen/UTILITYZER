@@ -86,7 +86,7 @@ and opening sessions, with its window open (`AudioColorHostTest`), plus
 | | Tested on | Needs at least |
 |---|---|---|
 | **Windows** | Windows Server 2022 and 2025 (the server editions of the Windows generation around 10 / 11, builds 20348 and 26100), Windows 11 on ARM (build 26200; for DAWs that run as x64, in emulation) | Windows 10 version 1607, 64-bit |
-| **macOS** | macOS 26 on Apple silicon and Intel, macOS 15 on Intel | macOS 10.13 on Intel, 11 on Apple silicon |
+| **macOS** | macOS 26 and 15, both on Apple silicon and on Intel | macOS 10.13 on Intel, 11 on Apple silicon |
 | **Linux** | Ubuntu 22.04, 24.04 and 26.04, Debian 12 and 13, Fedora 45, Arch Linux, openSUSE Tumbleweed | x86-64, glibc 2.35 |
 
 The right column is what the files themselves ask for, checked in every build; GitHub has no
@@ -151,7 +151,7 @@ computer.
 | Area | What it does |
 |---|---|
 | **Gain** | **INPUT** (first in the chain) and **OUTPUT** (last), each -24 to +24 dB with its own **0 dB** button. **UNITY GAIN** keeps the output exactly as loud as what came in. The knobs **counter-move**: switching it on sets the output to minus the input, and turning either knob turns the other the opposite way (also under automation; the host records both). Both gains ramp alike, so they cancel exactly and never pump. Whatever width, phase, polarity and DC change is matched by K-weighted loudness (MATCH), so you judge the change and not the level. With UNITY GAIN off the knobs are independent and add up (NET). |
-| **Pitch** | Two knobs: **SEMITONES** (-12 to +12, whole steps) and **CENTS** (-100 to +100, one at a time, with **Shift** a tenth of one), added up; tempo and timing stay. Type exact values (`-3`, `-31.8`). Turning a knob switches PITCH on. **Six algorithms** for voices, melodies, whole beats, drums, and two old-school sounds (below). While it is on the plug-in works 120 ms ahead of what you hear and tells the host, which keeps all tracks in sync; off, there is no delay, and on at 0 the output is the input, bit for bit. |
+| **Pitch** | Two knobs: **SEMITONES** (-12 to +12, one at a time) and **CENTS** (-100 to +100, one at a time, with **Shift** a tenth of one), added up; tempo and timing stay. Type exact values (`-3`, `-31.8`). Turning a knob switches PITCH on. **Six algorithms** for voices, melodies, whole beats, drums, and two old-school sounds (below). While it is on the plug-in works 120 ms ahead of what you hear and tells the host, which keeps all tracks in sync; off, there is no delay, and on at 0 the output is the input, bit for bit. |
 | **Polarity** | Flip left and/or right. |
 | **Phase offset** | 0-360 degrees, rotating every frequency by the same angle (zero latency), on both channels, left only or right only; quick 0/90/180/270. It always turns the short way round, and DC passes the rotator untouched. Like every zero-latency phase rotator, it rotates an all-pass-filtered copy of the signal. Between channels this is exact: 180° on one channel cancels a mono signal in the mono sum. Against the input, the waveform also carries the all-pass's own phase, so for an exact polarity flip use **Ø**. |
 | **DC** | **DC FILTER** (on the input: 4 Hz high-pass, removes offset and sub-sonic drift), **DC OFFSET** knob (added at the output, -25 % to +25 % of full scale, fine steps near zero), and DC meters for **IN** (what comes in) and **OUT** (what leaves) that ignore the music's own low end. |

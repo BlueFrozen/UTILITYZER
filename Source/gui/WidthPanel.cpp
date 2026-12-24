@@ -607,6 +607,22 @@ void WidthPanel::paint (juce::Graphics& g)
         g.fillRect (bar.getCentreX() - 0.5f, bar.getY() - 2.0f, 1.0f, bar.getHeight() + 4.0f);
     }
 
+    // ---- legend, on a box of its own (the curves run through that corner; a crossover stays on top) ----
+    {
+        const auto font = theme::label (9.5f);
+        const auto lg = juce::Rectangle<float> (plot.getX() + 8.0f, plot.getBottom() - 20.0f, 86.0f + theme::textWidth (font, "SIDE"), 14.0f);
+        g.setColour (theme::bg.withAlpha (0.8f));
+        g.fillRect (lg.expanded (4.0f, 2.0f));
+        g.setGradientFill (theme::frequencyGradient (lg.getX(), lg.getX() + 18.0f, 20.0, 20000.0, 1.0f));
+        g.fillRect (lg.getX(), lg.getCentreY() - 1.0f, 18.0f, 2.0f);
+        g.setFont (font);
+        g.setColour (theme::text);
+        g.drawText ("MID", lg.withTrimmedLeft (24.0f), juce::Justification::centredLeft, false);
+        g.setColour (theme::side);
+        g.fillRect (lg.getX() + 60.0f, lg.getCentreY() - 1.0f, 18.0f, 2.0f);
+        g.drawText ("SIDE", lg.withTrimmedLeft (84.0f), juce::Justification::centredLeft, false);
+    }
+
     // ---- crossovers ----
     for (int k = 0; k < nb - 1; ++k)
     {
@@ -616,19 +632,6 @@ void WidthPanel::paint (juce::Graphics& g)
         if (active)
             theme::tag (g, juce::Rectangle<float> (x + 6.0f, plot.getBottom() - 34.0f, 78.0f, 16.0f),
                         theme::formatHz (xo.targetHz (k)), theme::yellow, true);
-    }
-
-    // ---- legend ----
-    {
-        auto lg = juce::Rectangle<float> (plot.getX() + 8.0f, plot.getBottom() - 20.0f, 150.0f, 14.0f);
-        g.setGradientFill (theme::frequencyGradient (lg.getX(), lg.getX() + 18.0f, 20.0, 20000.0, 1.0f));
-        g.fillRect (lg.getX(), lg.getCentreY() - 1.0f, 18.0f, 2.0f);
-        g.setFont (theme::label (9.5f));
-        g.setColour (theme::text);
-        g.drawText ("MID", lg.withTrimmedLeft (24.0f), juce::Justification::centredLeft);
-        g.setColour (theme::side);
-        g.fillRect (lg.getX() + 60.0f, lg.getCentreY() - 1.0f, 18.0f, 2.0f);
-        g.drawText ("SIDE", lg.withTrimmedLeft (84.0f), juce::Justification::centredLeft);
     }
 
     // ---- hover readout ----

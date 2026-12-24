@@ -126,7 +126,8 @@ public:
             quit();
             return;
         }
-        if (commandLine.contains ("--look")) // --look <page: 0 analyzer, 1 utility> <scale> <file.png>: the window as it opens, sharp at any size
+        // --look <page: 0 analyzer, 1 utility> <scale> <file.png> [help entry]: the window as it opens, sharp at any size
+        if (commandLine.contains ("--look"))
         {
             const auto args = juce::StringArray::fromTokens (commandLine.fromFirstOccurrenceOf ("--look", false, false).trim(), true);
             AudioColorProcessor p;
@@ -134,6 +135,8 @@ public:
             p.uiState.setProperty (ui::page, args[0].getIntValue(), nullptr);
             std::unique_ptr<juce::AudioProcessorEditor> editor (p.createEditor());
             editor->setSize (1360, 840);
+            if (auto* window = dynamic_cast<AudioColorEditor*> (editor.get()); window != nullptr && args.size() > 3)
+                window->getView().openHelp (args[3]);
             writePng (*editor, juce::File::getCurrentWorkingDirectory().getChildFile (args[2].unquoted()), juce::jlimit (0.5f, 4.0f, args[1].getFloatValue()));
             editor.reset();
             quit();

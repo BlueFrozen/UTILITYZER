@@ -236,7 +236,7 @@ Why: the ear prefers louder, so any change that makes things louder sounds "bett
 { "utility.pitch", "Pitch", R"(Moves everything up or down by up to 12 semitones (an octave). Tempo, length and timing stay.
 
 ## Using it
-Turn a knob: PITCH switches itself on. SEMITONES moves in whole steps, the way a key changes. CENTS adds hundredths of a semitone, up to a whole one either way: one cent at a time, a tenth of one with Shift held. Type an exact value into either box (-3, or -31.8 for 432 Hz tuning). Double-click goes back to 0. The line above the knobs shows both together, and the SCALE panel on the analyzer page the key and the tuning you end up in.
+Turn a knob: PITCH switches itself on. SEMITONES moves one semitone at a time, the way a key changes. CENTS adds hundredths of a semitone, up to a full one either way: one cent at a time, a tenth of one with Shift held. Type an exact value into either box (-3, or -31.8 for 432 Hz tuning). Double-click goes back to 0. The line above the knobs shows both together, and the SCALE panel on the analyzer page the key and the tuning you end up in.
 
 ## Which algorithm?
 VOCAL is for a voice on its own. Its formants - the resonances of the mouth and throat that make a voice sound like that person - stay where they are, so there is no chipmunk and no monster, and it stays as loud as it was.
