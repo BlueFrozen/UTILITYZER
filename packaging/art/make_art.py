@@ -1,7 +1,10 @@
 """Renders the installer artwork (icon, welcome and header bitmaps) from the plug-in's own fonts
 and colours. Run: python3 packaging/art/make_art.py  (needs Pillow). Output: packaging/windows/."""
+import colorsys
+import math
 import os
-from PIL import Image, ImageDraw, ImageFont, ImageFilter
+
+from PIL import Image, ImageDraw, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
@@ -10,67 +13,114 @@ FONT_BOLD = os.path.join(ROOT, 'Resources', 'Fonts', 'ChakraPetch-Bold.ttf')
 FONT_SEMI = os.path.join(ROOT, 'Resources', 'Fonts', 'Oxanium-SemiBold.ttf')
 
 BG = (12, 15, 20)
-PANEL = (21, 26, 34)
-# the AudioColor gradient: red = bass ... green = treble
-STOPS = [(0.0, (255, 59, 48)), (0.3, (255, 149, 0)), (0.55, (255, 214, 10)), (0.78, (163, 230, 53)), (1.0, (48, 209, 88))]
+S = 8  # shapes are drawn this much larger and scaled down: smooth edges, lines thinner than a pixel
 
-def gradient_colour(t):
+
+def rainbow(t):
+    """The plug-in's rainbow (AudioColorView::rainbow): red, orange, yellow, green, cyan, blue, violet, magenta."""
     t = max(0.0, min(1.0, t))
-    for (a, ca), (b, cb) in zip(STOPS, STOPS[1:]):
-        if t <= b:
-            u = (t - a) / (b - a)
-            return tuple(int(ca[i] + (cb[i] - ca[i]) * u) for i in range(3))
-    return STOPS[-1][1]
+    return tuple(int(round(255 * c)) for c in colorsys.hsv_to_rgb(0.86 * t, 0.9, 1.0))
 
-def gradient_image(w, h):
-    img = Image.new('RGB', (w, h))
-    px = img.load()
-    for x in range(w):
-        c = gradient_colour(x / max(1, w - 1))
-        for y in range(h):
-            px[x, y] = c
+
+def rainbow_image(w, h, x0, x1):
+    row = Image.new('RGB', (w, 1))
+    row.putdata([rainbow((x - x0) / max(1.0, x1 - x0)) for x in range(w)])
+    return row.resize((w, h))
+
+
+def spaced(font, text, extra):
+    """x of every letter, and the width of the whole, with 'extra' between the letters"""
+    xs, x = [], 0.0
+    for c in text:
+        xs.append(x)
+        x += font.getlength(c) + extra
+    return xs, x - extra
+
+
+def edged(size, draw_shape, weight, line, x0, x1):
+    """A white shape with a thin rainbow line around it, as the plug-in draws its name. draw_shape (draw, grow)
+    draws the shape in white, 'grow' larger on every side."""
+    outer, inner = Image.new('L', size, 0), Image.new('L', size, 0)
+    draw_shape(ImageDraw.Draw(outer), weight + line)
+    draw_shape(ImageDraw.Draw(inner), weight)
+    img = Image.new('RGBA', size, (0, 0, 0, 0))
+    img.paste(rainbow_image(size[0], size[1], x0, x1), (0, 0), outer)
+    img.paste((255, 255, 255, 255), (0, 0), inner)
     return img
+
+
+def logo(width, bar_left):
+    """AUDIOCOLOR over UTILITYZER and the bar under them. width: of the name, in pixels; bar_left: how far the bar
+    starts to the left of it. Returns the picture and the place of the name's top left corner in it."""
+    name, sub = 'AUDIOCOLOR', 'UTILITYZER'
+    px = 10 * S
+    while True:  # the size of the letters that gives this width
+        big = ImageFont.truetype(FONT_BOLD, px)
+        xs, w = spaced(big, name, 0.13 * px)
+        if w >= width * S:
+            break
+        px += 1
+    small = ImageFont.truetype(FONT_BOLD, int(0.52 * px))
+    plain = spaced(small, sub, 0.0)[1]
+    sub_xs, _ = spaced(small, sub, (w - plain) / (len(sub) - 1))
+
+    left, top = (bar_left + 2) * S, 2 * S
+    size = (int(left + w + 14 * S), int(top + 2.1 * px))
+    base_big, base_small, low = top + 0.75 * px, top + 1.39 * px, top + 1.78 * px
+
+    def letters(font, places, text, baseline):
+        def draw(d, grow):
+            for x, c in zip(places, text):
+                d.text((left + x, baseline), c, font=font, fill=255, anchor='ls', stroke_width=int(round(grow)), stroke_fill=255)
+        return draw
+
+    def bar(d, grow):
+        t, up, r = 0.035 * px + grow, 0.2 * px, left + w + 8 * S
+        a, b = r - 1.35 * px, r - 1.35 * px + up
+        d.polygon([(0, low - t), (a, low - t), (b, low - up - t), (r + grow, low - up - t),
+                   (r + grow, low - up + t), (b + 0.4 * t, low - up + t), (a + 0.4 * t, low + t), (0, low + t)], fill=255)
+
+    img = Image.new('RGBA', size, (0, 0, 0, 0))
+    line = max(0.6 * S, 0.036 * px)  # (thinner than that, it would vanish in a bitmap this small)
+    for shape, weight, x1 in ((letters(big, xs, name, base_big), 0.012 * px, left + w),
+                              (letters(small, sub_xs, sub, base_small), 0.014 * px, left + w), (bar, 0.0, left + w + 8 * S)):
+        img.alpha_composite(edged(size, shape, weight, line, left if x1 == left + w else 0, x1))
+    img = img.resize((size[0] // S, size[1] // S), Image.LANCZOS)
+    return img, (bar_left + 2, 2)
+
+
+def paste_logo(base, x, y, width):
+    img, (dx, dy) = logo(width, x)
+    layer = Image.new('RGBA', base.size, (0, 0, 0, 0))
+    layer.paste(img, (x - dx, y - dy))
+    return Image.alpha_composite(base.convert('RGBA'), layer).convert('RGB')
+
 
 def icon_frame(size):
-    s = size
+    s = size * S
+    r = s // 6
+    mask, ring = Image.new('L', (s, s), 0), max(S, s // 26)
+    ImageDraw.Draw(mask).rounded_rectangle([0, 0, s - 1, s - 1], radius=r, fill=255)
     img = Image.new('RGBA', (s, s), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
-    r = max(2, s // 6)
-    d.rounded_rectangle([0, 0, s - 1, s - 1], radius=r, fill=BG + (255,))
-    # rainbow ring
-    ring = max(1, s // 14)
-    mask = Image.new('L', (s, s), 0)
-    md = ImageDraw.Draw(mask)
-    md.rounded_rectangle([0, 0, s - 1, s - 1], radius=r, fill=255)
-    md.rounded_rectangle([ring, ring, s - 1 - ring, s - 1 - ring], radius=max(1, r - ring), fill=0)
-    img.paste(gradient_image(s, s), (0, 0), mask)
-    # a bold U with the gradient
-    font = ImageFont.truetype(FONT_BOLD, int(s * 0.72))
-    tm = Image.new('L', (s, s), 0)
-    td = ImageDraw.Draw(tm)
-    bbox = td.textbbox((0, 0), 'U', font=font)
-    tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
-    td.text(((s - tw) / 2 - bbox[0], (s - th) / 2 - bbox[1]), 'U', font=font, fill=255)
-    img.paste(gradient_image(s, s), (0, 0), tm)
-    return img
+    img.paste(rainbow_image(s, s, 0, s), (0, 0), mask)
+    inside = Image.new('L', (s, s), 0)
+    ImageDraw.Draw(inside).rounded_rectangle([ring, ring, s - 1 - ring, s - 1 - ring], radius=r - ring, fill=255)
+    img.paste(BG + (255,), (0, 0), inside)
+    font = ImageFont.truetype(FONT_BOLD, int(s * 0.74))
+    box = font.getbbox('U')
+    at = ((s - box[0] - box[2]) / 2, (s - box[1] - box[3]) / 2)
+
+    def letter(d, grow):
+        d.text(at, 'U', font=font, fill=255, stroke_width=int(round(grow)), stroke_fill=255)
+    img.alpha_composite(edged((s, s), letter, 0.0, max(0.8 * S, s / 34), at[0] + box[0], at[0] + box[2]))
+    return img.resize((size, size), Image.LANCZOS)
+
 
 def make_icon():
     sizes = [256, 128, 64, 48, 32, 24, 16]
     frames = [icon_frame(s) for s in sizes]
     frames[0].save(os.path.join(OUT, 'UTILITYZER.ico'), sizes=[(s, s) for s in sizes], append_images=frames[1:])
 
-def logo(draw, x, y, w, big, small):
-    """AUDIOCOLOR over UTILITYZER, white letters outlined in the gradient (as in the plug-in)."""
-    fb = ImageFont.truetype(FONT_BOLD, big)
-    fs = ImageFont.truetype(FONT_SEMI, small)
-    return fb, fs
-
-def text_with_gradient_outline(base, xy, text, font, stroke):
-    w, h = base.size
-    mask = Image.new('L', (w, h), 0)
-    ImageDraw.Draw(mask).text(xy, text, font=font, fill=255, stroke_width=stroke, stroke_fill=255)
-    base.paste(gradient_image(w, h), (0, 0), mask)
-    ImageDraw.Draw(base).text(xy, text, font=font, fill=(245, 247, 250))
 
 def make_welcome():
     # MUI2 welcome / finish page: 164 x 314
@@ -82,36 +132,27 @@ def make_welcome():
         d.line([(gx, 0), (gx, h)], fill=(18, 23, 30))
     for gy in range(0, h, 16):
         d.line([(0, gy), (w, gy)], fill=(18, 23, 30))
-    # a spectrum-like curve in the gradient near the bottom
-    import math
+    # a spectrum-like curve near the bottom, in the rainbow
+    curve = Image.new('L', (w * S, h * S), 0)
     pts = []
-    for x in range(w):
-        t = x / (w - 1)
-        y = h - 70 - 40 * math.exp(-((t - 0.18) ** 2) / 0.01) - 12 * math.sin(t * 19) * (1 - t) - 8 * t
-        pts.append((x, y))
-    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
-        d.line([(x0, y0), (x1, y1)], fill=gradient_colour(x0 / (w - 1)), width=2)
-    fb = ImageFont.truetype(FONT_BOLD, 22)
-    fs = ImageFont.truetype(FONT_SEMI, 15)
-    text_with_gradient_outline(img, (12, 34), 'AUDIOCOLOR', fb, 2)
+    for x in range(0, w * S + S, S):
+        t = x / (w * S)
+        pts.append((x, S * (h - 70 - 40 * math.exp(-((t - 0.18) ** 2) / 0.01) - 12 * math.sin(t * 19) * (1 - t) - 8 * t)))
+    ImageDraw.Draw(curve).line(pts, fill=255, width=2 * S, joint='curve')
+    img.paste(rainbow_image(w, h, 0, w), (0, 0), curve.resize((w, h), Image.LANCZOS))
+    img = paste_logo(img, 14, 36, 126)
     d = ImageDraw.Draw(img)
-    d.text((14, 64), 'U T I L I T Y Z E R', font=fs, fill=(200, 210, 222))
-    d.line([(12, 92), (w - 12, 92)], fill=(40, 48, 60))
-    d.text((14, 100), 'master-bus analyzer', font=ImageFont.truetype(FONT_SEMI, 11), fill=(140, 152, 168))
-    d.text((14, 115), 'and utility', font=ImageFont.truetype(FONT_SEMI, 11), fill=(140, 152, 168))
+    font = ImageFont.truetype(FONT_SEMI, 11)
+    d.text((14, 92), 'master-bus analyzer', font=font, fill=(140, 152, 168))
+    d.text((14, 107), 'and utility', font=font, fill=(140, 152, 168))
     img.save(os.path.join(OUT, 'welcome.bmp'))
+
 
 def make_header():
     # MUI2 header image: 150 x 57
-    w, h = 150, 57
-    img = Image.new('RGB', (w, h), (255, 255, 255))
-    d = ImageDraw.Draw(img)
-    d.rectangle([0, 0, w, h], fill=BG)
-    fb = ImageFont.truetype(FONT_BOLD, 17)
-    fs = ImageFont.truetype(FONT_SEMI, 11)
-    text_with_gradient_outline(img, (10, 9), 'AUDIOCOLOR', fb, 2)
-    ImageDraw.Draw(img).text((11, 33), 'U T I L I T Y Z E R', font=fs, fill=(200, 210, 222))
+    img = paste_logo(Image.new('RGB', (150, 57), BG), 12, 13, 112)
     img.save(os.path.join(OUT, 'header.bmp'))
+
 
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)

@@ -351,7 +351,7 @@ void ABPanel::paint (juce::Graphics& g)
         {
             g.setFont (theme::font (12.0f));
             g.setColour (theme::dim);
-            g.drawText ("Drop a song here or LOAD one, then flip between A (your master) and B", a, juce::Justification::centredLeft, true);
+            g.drawText ("Drop a song here or LOAD one, then flip between A and B", a, juce::Justification::centredLeft, true);
         }
     }
 

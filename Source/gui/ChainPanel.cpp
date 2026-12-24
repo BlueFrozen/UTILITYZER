@@ -90,5 +90,7 @@ void ChainPanel::paint (juce::Graphics& g)
 
     g.setFont (theme::label (9.0f));
     g.setColour (hover ? theme::cyan : theme::faint);
-    g.drawText ("METERS READ THIS OUTPUT  //  OPEN UTILITY >", r.removeFromBottom (13.0f), juce::Justification::centredLeft, true);
+    const auto foot = r.removeFromBottom (13.0f);
+    g.drawText ("METERS READ THIS OUTPUT", foot, juce::Justification::centredLeft, true);
+    g.drawText ("OPEN >", foot, juce::Justification::centredRight, true);
 }

@@ -1457,6 +1457,8 @@ public:
                 proc.uiState.setProperty (ui::scopeFreeze, false, nullptr);
                 proc.uiState.setProperty (ui::scopeZoom, 1.0, nullptr);
                 proc.uiState.setProperty (ui::viewMode, 0, nullptr);
+                moveTo (view.localPointToGlobal (juce::Point<int> (80, 22))); // the logo: no help bubble may fade in over the scope
+                until (900, [&] { return ! bubble.isVisible(); });
                 play (block * 8);
                 pump (300);
                 ScopeView* sc = nullptr;

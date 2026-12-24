@@ -511,6 +511,7 @@ void DeltaPanel::paintSpectrum (juce::Graphics& g)
     // grid
     const double fs = sampleRate();
     g.setFont (theme::mono (10.0f));
+    float labelsEnd = a.getX();
     for (double f : { 50.0, 100.0, 200.0, 500.0, 1000.0, 2000.0, 5000.0, 10000.0, 20000.0 })
     {
         if (f >= 0.5 * fs)
@@ -521,10 +522,13 @@ void DeltaPanel::paintSpectrum (juce::Graphics& g)
         g.setColour (theme::faint);
         const auto label = shortHz (f);
         const float w = theme::textWidth (g.getCurrentFont(), label) + 2.0f;
-        if (x + 2.0f + w <= a.getRight() - 2.0f) // right of its line
-            g.drawText (label, juce::Rectangle<float> (x + 2.0f, a.getBottom() - 14.0f, w, 13.0f), juce::Justification::centredLeft);
-        else if (x - w - 2.0f > a.getX()) // near the right edge: left of it
-            g.drawText (label, juce::Rectangle<float> (x - w - 2.0f, a.getBottom() - 14.0f, w, 13.0f), juce::Justification::centredRight);
+        // right of its line, near the right edge left of it, and not where another one is
+        const float from = x + 2.0f + w <= a.getRight() - 2.0f ? x + 2.0f : x - w - 2.0f;
+        if (from >= labelsEnd + 5.0f)
+        {
+            g.drawText (label, juce::Rectangle<float> (from, a.getBottom() - 14.0f, w, 13.0f), juce::Justification::centredLeft, false);
+            labelsEnd = from + w;
+        }
     }
     for (int i = 1; i < (int) (rangeDb / 12.0); ++i)
     {

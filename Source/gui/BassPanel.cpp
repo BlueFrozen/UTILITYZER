@@ -595,9 +595,15 @@ void BassPanel::paintSpectrum (juce::Graphics& g, juce::Rectangle<float> r)
     g.setColour (theme::magenta);
     g.drawVerticalLine ((int) xc, plot.getY(), plot.getBottom());
     theme::diamond (g, { xc, plot.getBottom() - 5.0f }, 4.0f);
-    g.setFont (theme::mono (11.5f));
-    g.drawText (theme::formatHz (fc) + "  " + ml::BassSlope::name ((int) proc.apvts.getRawParameterValue (ParamIDs::bassSlope)->load()),
-                juce::Rectangle<float> (xc + 4.0f, plot.getY(), 160.0f, 13.0f), juce::Justification::centredLeft);
+    {
+        // beside the line: on the left, clear of the falling curve - on the right when there is no room for it
+        const auto font = theme::mono (11.5f);
+        const auto label = theme::formatHz (fc) + "  " + ml::BassSlope::name ((int) proc.apvts.getRawParameterValue (ParamIDs::bassSlope)->load());
+        const float w = std::ceil (theme::textWidth (font, label)) + 2.0f;
+        const float x = xc - 4.0f - w >= plot.getX() ? xc - 4.0f - w : xc + 4.0f;
+        g.setFont (font);
+        g.drawText (label, juce::Rectangle<float> (x, plot.getY(), w, 13.0f), juce::Justification::centredLeft, false);
+    }
 
     if (dominantHz > 0.0)
     {
@@ -753,7 +759,7 @@ void BassPanel::paintScale (juce::Graphics& g, juce::Rectangle<float> area, bool
 {
     auto head = area.removeFromTop (13.0f);
     auto axis = area.removeFromBottom (10.0f);
-    const auto track = area.reduced (0.0f, 1.0f);
+    const auto track = area.withTrimmedTop (4.0f).withTrimmedBottom (1.0f); // (the marker's head stays clear of the number)
     (energy ? energyTrack : loudnessTrack) = track;
 
     g.setFont (theme::label (8.5f));

@@ -310,8 +310,10 @@ void ScopeView::paintLane (juce::Graphics& g, const Lane& lane, juce::Rectangle<
         {
             const float x = area.getX() + area.getWidth() * (float) i / 10.0f;
             const double ms = windowMs * i / 10.0;
-            g.drawText (theme::num (ms, ms < 10.0 && ms > 0.0 ? 1 : 0) + (i == 10 ? " ms" : ""),
-                        juce::Rectangle<float> (x - 26.0f, area.getBottom() + 1.0f, 52.0f, 11.0f), juce::Justification::centred);
+            const auto text = theme::num (ms, ms < 10.0 && ms > 0.0 ? 1 : 0) + (i == 10 ? " ms" : "");
+            // the last one ends with the picture (centred on its edge, half of it would be cut off)
+            const auto box = juce::Rectangle<float> (52.0f, 11.0f).withPosition (i == 10 ? area.getRight() - 52.0f : x - 26.0f, area.getBottom() + 1.0f);
+            g.drawText (text, box, i == 10 ? juce::Justification::centredRight : juce::Justification::centred, false);
         }
     }
 

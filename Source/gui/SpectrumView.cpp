@@ -380,10 +380,14 @@ void SpectrumView::paint (juce::Graphics& g)
                     modeNames[mode], theme::cyan, false);
         if (hasSecondary)
         {
-            g.setFont (theme::label (9.5f));
+            const auto font = theme::label (9.5f);
+            const juce::String legend ("BLUE = SIDE");
+            const auto box = juce::Rectangle<float> (r.getX() + 100.0f, r.getY() + 6.0f, theme::textWidth (font, legend) + 10.0f, 16.0f);
+            g.setColour (theme::bg.withAlpha (0.9f)); // (a crossover line can run behind it)
+            g.fillRect (box);
+            g.setFont (font);
             g.setColour (theme::side);
-            g.drawText ("BLUE = SIDE", juce::Rectangle<float> (r.getX() + 104.0f, r.getY() + 6.0f, 90.0f, 16.0f),
-                        juce::Justification::centredLeft);
+            g.drawText (legend, box.withTrimmedLeft (5.0f), juce::Justification::centredLeft, false);
         }
 
         if (proc.isPreviewActive())

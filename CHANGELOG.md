@@ -71,6 +71,8 @@ to 1.5.2 below), now under its final name, for Windows, macOS and Linux.
     And if the window closed in the middle of a drag, the DAW never heard that the control was let go.
   - A slow click (held longer than 0.3 s) on the help bubble or on SIGNAL CHAIN did nothing.
   - DAWs that list a plug-in's programs showed one without a name (found by Steinberg's VST3 validator).
+  - Texts that were cut off: the cutoff's label in the Bass Room, the end of the oscilloscope's time axis,
+    SIGNAL CHAIN's last line, the hint in the A/B strip. 10k and 20k no longer touch in the delta spectrum.
   - **Shift for fine moves hardly moved anything** at the speed of a careful hand, on all knobs and
     sliders. It moves them a tenth as far as without it now, and can be pressed and let go in mid-drag;
     with the mouse wheel, too.
@@ -115,7 +117,9 @@ to 1.5.2 below), now under its final name, for Windows, macOS and Linux.
 - **macOS and Linux:** first releases; on macOS the reference library lives in
   `~/Library/Application Support/AudioColor`, on Linux in `~/.config/AudioColor`.
 - **Tested** on real Windows, macOS and Linux machines by the CI workflow (every test suite plus
-  pluginval at its strictest level), and with new checks: damaged sessions, NaN and random
+  pluginval at its strictest level). The finished packages are then installed and run on three
+  versions of Windows, three Macs and eight Linux distributions, in a real DAW (Ardour) and with
+  Steinberg's validator. New checks: damaged sessions, NaN and random
   automation, 22.05-384 kHz, host bypass, zero-length and oversized blocks, offline rendering,
   denormals, four instances on four audio threads, every parameter's text round trip, NaN and
   infinite samples from upstream with every feature on, saving and loading on other threads,

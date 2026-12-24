@@ -59,14 +59,15 @@ places = clicks(dry[0], range(first, dry.shape[1] - 4800, rate // 4))
 check(np.all(np.diff(places) == rate // 4) and abs(level(dry[0], 500, 60000, 4800) + 18.06) < 0.05,
       "the recording: %.1f s, a tone at %.2f dBFS and %d clicks, exactly a quarter of a second apart" % (seconds, level(dry[0], 500, 60000, 4800), len(places)))
 
+pitch = os.path.exists(os.path.join(folder, "pitch-at-0.wav"))  # (see ardour.sh)
 for name, what in (("off", "nothing switched on: the same recording upside down cancels it"),
-                   ("pitch-at-0", "PITCH on at 0: the same, so the DAW lines the 120 ms up exactly")):
+                   ("pitch-at-0", "PITCH on at 0: the same, so the DAW lines the 120 ms up exactly"))[:2 if pitch else 1]:
     left = np.abs(read(name)).max()
     check(left == 0, "%s (%s left)" % (what, "nothing" if left == 0 else "%.2e" % left))
 
 names = ["VOCAL", "MELODY", "MODERN", "CLASSIC", "BEATS", "SAMPLER"]
 up = 500 * 2 ** (3 / 12)
-for i, algorithm in enumerate(names):
+for i, algorithm in enumerate(names if pitch else []):
     x = read("up-3-algorithm-%.1f" % (0.2 * i))[0]
     late = clicks(x, places[2:-2]) - places[2:-2]
     quiet = [p + 3600 for p in places[4:-3]]
@@ -90,23 +91,24 @@ def louder(x):
     return out
 
 
-for name, what in (("gain-automation", "PITCH off"), ("gain-automation-pitch-on", "PITCH on")):
+for name, what in (("gain-automation", "PITCH off"), ("gain-automation-pitch-on", "PITCH on"))[:2 if pitch else 1]:
     at = louder(read(name)[0])
     check(len(at) == 2 and abs(at[0] - 96000) < 1500 and abs(at[1] - 192000) < 1500,
           "automation of the gain, %s: drawn at 2 and 4 s, heard at %s s" % (what, " and ".join("%.3f" % (t / rate) for t in at)))
 
-x, high = read("pitch-automation")[0], 500 * 2 ** (7 / 12)
-steps = range(48000, len(x) - 4800, 96)
-which = np.array([level(x, high, t - 960, 1920) > level(x, 500, t - 960, 1920) for t in steps])
-at = [steps[i + 1] for i in range(len(which) - 1) if which[i] != which[i + 1]]
-# a DAW sends automation either with the audio that goes in (then it is heard on time) or with the audio
-# that comes out at that moment (then PITCH, which needs to know it 120 ms ahead, is that much late)
-offsets = [(t - want) / rate for t, want in zip(at, (96000, 192000))]
-check(len(at) == 2 and all(min(abs(o), abs(o - 0.12)) < 0.03 for o in offsets),
-      "automation of the pitch: drawn at 2 and 4 s, heard at %s s" % " and ".join("%.3f" % (t / rate) for t in at))
+if pitch:
+    x, high = read("pitch-automation")[0], 500 * 2 ** (7 / 12)
+    steps = range(48000, len(x) - 4800, 96)
+    which = np.array([level(x, high, t - 960, 1920) > level(x, 500, t - 960, 1920) for t in steps])
+    at = [steps[i + 1] for i in range(len(which) - 1) if which[i] != which[i + 1]]
+    # a DAW sends automation either with the audio that goes in (then it is heard on time) or with the audio
+    # that comes out at that moment (then PITCH, which needs to know it 120 ms ahead, is that much late)
+    offsets = [(t - want) / rate for t, want in zip(at, (96000, 192000))]
+    check(len(at) == 2 and all(min(abs(o), abs(o - 0.12)) < 0.03 for o in offsets),
+          "automation of the pitch: drawn at 2 and 4 s, heard at %s s" % " and ".join("%.3f" % (t / rate) for t in at))
 
-x = read("switching")
-check(np.isfinite(x).all() and np.abs(x).max() < 1, "PITCH switched on and off while the song played: the session is fine afterwards")
+    x = read("switching")
+    check(np.isfinite(x).all() and np.abs(x).max() < 1, "PITCH switched on and off while the song played: the session is fine afterwards")
 
 print("%d failed" % failed)
 sys.exit(1 if failed else 0)
